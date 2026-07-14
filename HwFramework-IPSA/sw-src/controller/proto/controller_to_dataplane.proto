@@ -488,6 +488,7 @@ enum ActivationFunction {
   ACT_NONE = 0;
   ACT_RELU = 1;
   ACT_SIGMOID = 2;
+  ACT_SOFTMAX = 3;
 }
 
 message NeuronPrimitiveContext {

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <sstream>
 
 namespace {
 
@@ -151,19 +152,6 @@ uint64_t clamp_to_width(int64_t value, uint32_t bitwidth) {
     return static_cast<uint64_t>(clamped);
 }
 
-uint64_t scale_probability(double probability, uint32_t bitwidth) {
-    if (bitwidth == 0) {
-        bitwidth = 16;
-    }
-    if (probability < 0.0) {
-        probability = 0.0;
-    } else if (probability > 1.0) {
-        probability = 1.0;
-    }
-    long double max_val = static_cast<long double>(mask_for_width(bitwidth));
-    return static_cast<uint64_t>(std::llround(probability * max_val));
-}
-
 uint64_t rescale_value(uint64_t value, uint32_t from_width, uint32_t to_width) {
     if (from_width == 0) {
         from_width = 16;
@@ -194,6 +182,11 @@ NeuronPrimitiveManager& NeuronPrimitiveManager::instance() {
 
 SigmoidTableManager& SigmoidTableManager::instance() {
     static SigmoidTableManager manager;
+    return manager;
+}
+
+ExpTableManager& ExpTableManager::instance() {
+    static ExpTableManager manager;
     return manager;
 }
 
@@ -278,6 +271,69 @@ uint32_t SigmoidTableManager::value_bitwidth() const {
 uint32_t SigmoidTableManager::input_multiplier() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return input_multiplier_;
+}
+
+bool ExpTableManager::load_table(int32_t min_input,
+                                 int32_t max_input,
+                                 uint32_t input_multiplier,
+                                 uint32_t value_scale,
+                                 const std::vector<uint32_t>& values) {
+    if (min_input > max_input) {
+        LOG(ERROR) << "Exp table: invalid range.";
+        return false;
+    }
+    size_t expected = static_cast<size_t>(static_cast<int64_t>(max_input) - min_input + 1);
+    if (values.size() != expected) {
+        LOG(ERROR) << "Exp table: expected " << expected
+                   << " entries but received " << values.size();
+        return false;
+    }
+    if (input_multiplier == 0 || value_scale == 0) {
+        LOG(ERROR) << "Exp table: input multiplier and value scale must be positive.";
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    min_input_ = min_input;
+    max_input_ = max_input;
+    input_multiplier_ = input_multiplier;
+    value_scale_ = value_scale;
+    table_ = values;
+    return true;
+}
+
+void ExpTableManager::clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    table_.clear();
+    min_input_ = 0;
+    max_input_ = -1;
+    input_multiplier_ = 1;
+    value_scale_ = 1;
+}
+
+bool ExpTableManager::is_loaded() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return !table_.empty();
+}
+
+uint32_t ExpTableManager::lookup(int32_t input) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (table_.empty()) {
+        LOG(ERROR) << "Exp table: lookup attempted before load.";
+        return 0;
+    }
+    int64_t scaled_input = static_cast<int64_t>(input) * static_cast<int64_t>(input_multiplier_);
+    if (scaled_input < static_cast<int64_t>(min_input_)) {
+        scaled_input = min_input_;
+    } else if (scaled_input > static_cast<int64_t>(max_input_)) {
+        scaled_input = max_input_;
+    }
+    return table_[static_cast<size_t>(scaled_input - min_input_)];
+}
+
+uint32_t ExpTableManager::value_scale() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return value_scale_;
 }
 
 Data apply_sigmoid_lookup(const Data& input, uint32_t desired_bitwidth) {
@@ -421,6 +477,51 @@ Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& fea
                 }
                 encoded_outputs.push_back(clamp_to_width(val, pack_width));
             }
+            break;
+        }
+        case ActivationFunction::SOFTMAX: {
+            auto &exp_mgr = ExpTableManager::instance();
+            if (!exp_mgr.is_loaded()) {
+                LOG(ERROR) << "Neuron primitive: softmax activation requested but "
+                              "no exp lookup table is loaded.";
+                return make_zero_data(ctx.num_neurons * pack_width);
+            }
+
+            std::vector<int64_t> logits;
+            logits.reserve(ctx.num_neurons);
+            int64_t max_logit = std::numeric_limits<int64_t>::min();
+            for (uint32_t i = 0; i < ctx.num_neurons; ++i) {
+                int64_t val = arithmetic_right_shift(mac_outputs[i], kNeuronCoeffShift);
+                val = arithmetic_right_shift(val, ctx.output_shift);
+                logits.push_back(val);
+                max_logit = std::max(max_logit, val);
+            }
+
+            std::vector<uint32_t> exp_values;
+            exp_values.reserve(ctx.num_neurons);
+            uint64_t denominator = 0;
+            for (const auto logit : logits) {
+                int64_t diff = logit - max_logit;
+                if (diff < static_cast<int64_t>(std::numeric_limits<int32_t>::min())) {
+                    diff = std::numeric_limits<int32_t>::min();
+                }
+                uint32_t exp_value = exp_mgr.lookup(static_cast<int32_t>(diff));
+                exp_values.push_back(exp_value);
+                denominator += exp_value;
+            }
+
+            if (denominator == 0) {
+                denominator = 1;
+            }
+            std::ostringstream softmax_log;
+            softmax_log << "Neuron primitive softmax ctx " << ctx.context_id << " approx_probabilities:";
+            const uint64_t output_max = mask_for_width(pack_width);
+            for (const auto exp_value : exp_values) {
+                uint64_t encoded = (static_cast<uint64_t>(exp_value) * output_max + (denominator / 2)) / denominator;
+                encoded_outputs.push_back(clamp_to_width(static_cast<int64_t>(encoded), pack_width));
+                softmax_log << " " << (static_cast<double>(encoded) / static_cast<double>(output_max));
+            }
+            LOG(INFO) << softmax_log.str();
             break;
         }
         case ActivationFunction::NONE:

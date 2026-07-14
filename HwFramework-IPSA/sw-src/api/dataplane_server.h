@@ -515,6 +515,22 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
                 return grpc::Status::OK;
             }
 
+            bool loaded = ExpTableManager::instance().load_table(
+                    min_input,
+                    max_input,
+                    input_multiplier,
+                    value_scale,
+                    values);
+            response->set_res(loaded ? rp4::Res::OK : rp4::Res::FAIL);
+            return grpc::Status::OK;
+        }
+
+        grpc::Status clearExpTable(grpc::ServerContext *context,
+                                   const rp4::ClearExpTableReq *request,
+                                   rp4::ClearExpTableResp *response) override {
+            (void)context;
+            (void)request;
+            ExpTableManager::instance().clear();
             response->set_res(rp4::Res::OK);
             return grpc::Status::OK;
         }
@@ -721,6 +737,7 @@ private:
             switch (activation) {
                 case rp4::ActivationFunction::ACT_RELU : return ActivationFunction::RELU;
                 case rp4::ActivationFunction::ACT_SIGMOID : return ActivationFunction::SIGMOID;
+                case rp4::ActivationFunction::ACT_SOFTMAX : return ActivationFunction::SOFTMAX;
                 case rp4::ActivationFunction::ACT_NONE :
                 default:
                     break;

@@ -41,6 +41,9 @@ ActivationFunction get_activation_function(const std::string &act) {
     if (lowered == "sigmoid") {
         return ActivationFunction::SIGMOID;
     }
+    if (lowered == "softmax") {
+        return ActivationFunction::SOFTMAX;
+    }
     return ActivationFunction::NONE;
 }
 
@@ -472,6 +475,8 @@ void extract_matcher(json j, int proc_id, api::CfgClient & cfg) {
                            key_config, value_config,
                            mt, depth, miss_act_id);
         std::cout << "matcher set_mem_config: " << rc << std::endl;
+        rc = cfg.set_no_table(proc_id, matcher_id, no_table != 0);
+        std::cout << "matcher set_no_table: " << rc << std::endl;
 
 #endif
 
@@ -685,6 +690,11 @@ void extract(const std::string & json_path, api::CfgClient & cfg) {
             continue;
         }
         int processor_id = processor.at("id").get<int>(); // TODO: ??
+        if (processor_id < 0 || processor_id >= PROC_NUM) {
+            std::cout << "skip " << key << ": processor id " << processor_id
+                      << " outside compiled PROC_NUM=" << PROC_NUM << std::endl;
+            continue;
+        }
 
         auto & parser = processor.at("parser");
         auto & gateway = processor.at("gateway");

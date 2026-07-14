@@ -21,6 +21,17 @@ cmake --build /home/zealot/ResarchWork/DataPlaneML/HwFramework-IPSA/build_ml --t
 ./build_ml/bin/ml_compiler <model_manifest.json> [output_dir]
 ```
 
+From this repository layout, after exporting from `SwFramework`, run:
+
+```bash
+HwFramework-IPSA/build/bin/ml_compiler \
+  SwFramework/saved_models/manifests/CIC-IDS-2018-PCAPS1-f10_p1_mlp_manifest.json \
+  HwFramework-IPSA/sw-src/tables
+```
+
+This maps the Dense layers into the IPSA neuron pipeline and writes the overlay
+JSON files consumed by the dataplane/controller.
+
 ## Input
 
 The compiler expects a JSON manifest with a top-level `layers` array. Each Dense layer entry should provide:
@@ -28,7 +39,7 @@ The compiler expects a JSON manifest with a top-level `layers` array. Each Dense
 ```text
 {
 	"model_name": "nsl_kdd_model",
-	"source_model": "SwFramework/dataset/saved_models/nsl_kdd_model.keras",
+	"source_model": "SwFramework/saved_models/nsl_kdd_model.keras",
 	"layers": [
 		{
 			"type": "Dense",

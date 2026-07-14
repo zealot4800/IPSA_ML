@@ -1,70 +1,121 @@
-# Running `run_datasets.py`
+# SwFramework
 
-This walkthrough explains how to train, prune, and plot results across the NSL-KDD, UNSW-NB15, and ToN-IoT datasets using the unified pipeline.
+SwFramework trains an MLP on the preprocessed pickle datasets under
+`SwFramework/dataset`.
 
-## 1. Environment setup
-- Use Python 3.10+ with virtualenv/conda if possible.
-- From the repository root, install dependencies:
-  ```bash
-  cd /home/zealot/IPSA
-  pip install -r Software/requirements.txt
-  ```
-- TensorFlow is required; if installation fails on CPU-only machines, install `tensorflow-cpu` instead.
+## Workflow
 
-## 2. Prepare datasets
-Place the CSV files under `Software/dataset/` using the expected names:
+All runtime settings are controlled from:
 
-| Dataset    | Default file name                    |
-|-----------|--------------------------------------|
-| NSL-KDD   | `nsl-kdd-dataset.csv`                |
-| UNSW-NB15 | `UNSW_NB15_training-set.csv`         |
-| ToN-IoT   | `toniot_dataset.csv`                 |
-
-## 3. Run a single dataset
+```text
+SwFramework/config/config.yaml
 ```
-python Software/src/run_datasets.py --dataset unsw-nb15
-```
-Optional flags:
-- `--epochs`, `--batch-size`, `--validation-split`
-- `--verbose-fixed-point` (prints detailed fixed-point inference logs)
 
-Models and layer summaries are saved in `Software/dataset/saved_models/`.
+Run the framework with no command-line arguments:
 
-## 4. Run all datasets and generate plots
-```
-python Software/src/run_datasets.py --dataset all
-```
-This sequentially processes NSL-KDD, UNSW-NB15, and ToN-IoT, then writes:
-- `Software/Results/combined_accuracy_vs_pruning.png`
-- `Software/Results/operationsRequired.png`
-
-## 5. Neuron primitive cost insights
-**Primitive Mapping Stage.** Maps pruned models to hardware, balancing cost and system efficiency. Results is present in `Results/Normalized_resource.png`.
-
-**Primitive Latency.** Latency increases with primitive size, requiring a hardware/latency budget trade-off. Results are in 'Results/latency_vs_pruning.png'.
-
-## 6. Compile trained weights for hardware
-After training, compile the exported dense-layer summaries into hardware overlays:
 ```bash
-python src/weight_compiler.py --dataset all
+python3 SwFramework/main.py
 ```
 
-This writes per-dataset outputs under `SwFramework/hw-Compiler/<dataset>/`:
-- `metadata_context.json` with metadata layout, neuron contexts, and compiler contract details
-- `processor.json` with a weight-stationary ping-pong schedule
-- `neuron_primitive_contexts.json` for direct merge into the hardware tables
-- `sigmoid_table.json` sized to the calibrated final-logit range
-- `manifest.json` with layer summary and calibration details
-- `context_*_weights.coe` / `context_*_weights.mif`
-- `context_*_biases.coe` / `context_*_biases.mif`
+## Main Config Fields
 
-The compiler reads the exported `*_best_model_layers.txt` files, so it does not require TensorFlow at compile time.
+```yaml
+mode: train
+```
 
-By default the compiler now emits smaller physical primitives by tiling the neuron dimension (`tile_neurons=4`) and chaining those tiles with a weight-stationary ping-pong schedule. Example: a logical `16 -> 11` layer is emitted as three contexts `16x4`, `16x4`, and `16x3`.
+Supported modes:
 
-Input-side temporal folding is still intentionally disabled. The current dataplane `sum_block` only accumulates unsigned packed chunks, and `npb` does not emit signed partial sums, so splitting one neuron across multiple input tiles would be numerically wrong until the primitive contract is extended.
+- `list`: print available dataset folders and `p` views.
+- `inspect`: read the configured dataset and print shape, columns, labels, and sample rows.
+- `train`: train the MLP on the configured dataset.
+- `export_manifest`: export the saved `.keras` model to the JSON format consumed by `MlCompiler`.
 
-To install a compiled overlay straight into the dataplane tables for one dataset:
+Dataset selection:
+
+```yaml
+dataset:
+  name: CIC-IDS-2018-PCAPS1-f10
+  packet_view: 1
+```
+
+This reads:
+
+```text
+SwFramework/dataset/CIC-IDS-2018-PCAPS1-f10/dataset_df_p1.pkl
+```
+
+Training settings:
+
+```yaml
+training:
+  epochs: 10
+  batch_size: 64
+  validation_split: 0.2
+  hidden_layers:
+    - units: 64
+      activation: relu
+      dropout: 0.2
+    - units: 32
+      activation: relu
+      dropout: 0.2
+```
+
+## Dataset Columns
+
+The target column is `Label`.
+
+The configured metadata columns are dropped from MLP inputs:
+
+```yaml
+drop_columns:
+  - Label
+  - Flow ID
+  - Window
+  - Phase
+  - Packet
+```
+
+## Dependencies
+
+Install dependencies before training:
+
 ```bash
-python src/weight_compiler.py --dataset unsw-nb15 --install-hardware-tables
+python3 -m pip install -r SwFramework/requirements.txt
+```
+
+TensorFlow is required only for `mode: train`.
+
+## Export For Hardware
+
+After training, set:
+
+```yaml
+mode: export_manifest
+```
+
+Then run:
+
+```bash
+python3 SwFramework/main.py
+```
+
+For the default config this writes:
+
+```text
+SwFramework/saved_models/manifests/CIC-IDS-2018-PCAPS1-f10_p1_mlp_manifest.json
+```
+
+Pass that manifest into the hardware compiler:
+
+```bash
+HwFramework-IPSA/build/bin/ml_compiler \
+  SwFramework/saved_models/manifests/CIC-IDS-2018-PCAPS1-f10_p1_mlp_manifest.json \
+  HwFramework-IPSA/sw-src/tables
+```
+
+That updates:
+
+```text
+HwFramework-IPSA/sw-src/tables/metadata_context.json
+HwFramework-IPSA/sw-src/tables/processor.json
 ```

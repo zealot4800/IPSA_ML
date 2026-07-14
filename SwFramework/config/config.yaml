@@ -1,0 +1,50 @@
+mode: search_hardware_model
+
+paths:
+  dataset_root: dataset
+  model_dir: saved_models
+  manifest_dir: saved_models/manifests
+
+dataset:
+  name: CIC-IDS-2018-PCAPS1-f10
+  packet_view: 1
+  model_suffix: hw_auto
+  train_key: ungrouped_train_df
+  test_key: ungrouped_test_df
+  target_column: Label
+  normalize: none
+  feature_columns:
+    - src_ip_hi_i16
+    - src_ip_lo_i16
+    - dst_ip_hi_i16
+    - dst_ip_lo_i16
+  drop_columns:
+    - Label
+    - Flow ID
+    - Window
+    - Phase
+    - Packet
+
+inspect:
+  sample_rows: 3
+
+training:
+  epochs: 5
+  batch_size: 64
+  validation_split: 0.2
+  random_seed: 42
+  hidden_layers:
+    - units: 8
+      activation: relu
+      dropout: 0.0
+
+search:
+  min_accuracy: 0.98
+  candidates:
+    - []
+    - [4]
+    - [8]
+    - [4, 4]
+    - [8, 4]
+    - [8, 8]
+    - [16, 8]

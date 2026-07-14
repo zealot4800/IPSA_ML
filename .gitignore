@@ -1,0 +1,7 @@
+.venv/*
+.vscode/*
+.agents/*
+SwFramework/dataset/*
+SwFramework/src/__pycache__/*
+SwFramework/__pycache__/*
+SwFramework/saved_models/*

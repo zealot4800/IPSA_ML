@@ -13,7 +13,8 @@
 enum class ActivationFunction {
     NONE = 0,
     RELU = 1,
-    SIGMOID = 2
+    SIGMOID = 2,
+    SOFTMAX = 3
 };
 
 struct NeuronPrimitiveContext {
@@ -76,6 +77,34 @@ private:
     int32_t max_input_ = -1;
     uint32_t value_bitwidth_ = 0;
     uint32_t input_multiplier_ = 1;
+    std::vector<uint32_t> table_;
+};
+
+class ExpTableManager {
+public:
+    static ExpTableManager& instance();
+
+    bool load_table(int32_t min_input,
+                    int32_t max_input,
+                    uint32_t input_multiplier,
+                    uint32_t value_scale,
+                    const std::vector<uint32_t>& values);
+
+    void clear();
+    bool is_loaded() const;
+    uint32_t lookup(int32_t input) const;
+    uint32_t value_scale() const;
+
+private:
+    ExpTableManager() = default;
+    ExpTableManager(const ExpTableManager&) = delete;
+    ExpTableManager& operator=(const ExpTableManager&) = delete;
+
+    mutable std::mutex mutex_;
+    int32_t min_input_ = 0;
+    int32_t max_input_ = -1;
+    uint32_t input_multiplier_ = 1;
+    uint32_t value_scale_ = 1;
     std::vector<uint32_t> table_;
 };
 

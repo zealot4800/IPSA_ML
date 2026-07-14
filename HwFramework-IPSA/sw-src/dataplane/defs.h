@@ -38,7 +38,7 @@ const static int REG_WIDTH = 4;
 
 const static int SRAM_NUM_ALL = 80;
 const static int CLUSTER_NUM = 4;
-const static int PROC_NUM = 12;
+const static int PROC_NUM = 16;
 const static int PROC_NUM_PER_CLUSTER = PROC_NUM / CLUSTER_NUM;
 const static int SRAM_NUM_PER_CLUSTER = SRAM_NUM_ALL / CLUSTER_NUM;
 const static int SRAM_IDX_BASE = SRAM_NUM_ALL / CLUSTER_NUM;
@@ -48,7 +48,7 @@ const static int TCAM_NUM_PER_CLUSTER = TCAM_NUM_ALL / CLUSTER_NUM;
 const static int TCAM_IDX_BASE = TCAM_NUM_ALL / CLUSTER_NUM;
 
 static const int FRONT_HEADER_LEN = 1500; 
-static const int META_LEN = 100;
+static const int META_LEN = 512;
 
 enum class OpCode {
     ADD, SUB, MUL, DIV, MOD,

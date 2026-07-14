@@ -61,6 +61,14 @@ std::string to_lower(std::string value) {
     return value;
 }
 
+std::string normalize_activation(std::string value) {
+    value = to_lower(value);
+    if (value == "relu" || value == "sigmoid" || value == "softmax") {
+        return value;
+    }
+    return "none";
+}
+
 int ceil_div(int value, int divisor) {
     return (value + divisor - 1) / divisor;
 }
@@ -86,10 +94,20 @@ std::vector<int> allocate_stage_counts(const std::vector<DenseLayer> &layers) {
     std::vector<int> counts(layers.size(), 1);
     std::vector<double> fractional(layers.size(), 0.0);
     int assigned_extra = 0;
+    int eligible_outputs = 0;
+    for (const auto &layer : layers) {
+        if (layer.activation != "softmax") {
+            eligible_outputs += layer.output_neurons;
+        }
+    }
 
     for (size_t i = 0; i < layers.size(); ++i) {
+        if (layers[i].activation == "softmax") {
+            continue;
+        }
+        const int denominator = eligible_outputs > 0 ? eligible_outputs : total_outputs;
         const double ideal_extra = static_cast<double>(layers[i].output_neurons) * static_cast<double>(extra_stages)
-                                 / static_cast<double>(total_outputs);
+                                 / static_cast<double>(denominator);
         const int floor_extra = static_cast<int>(std::floor(ideal_extra));
         counts[i] += floor_extra;
         fractional[i] = ideal_extra - static_cast<double>(floor_extra);
@@ -99,7 +117,16 @@ std::vector<int> allocate_stage_counts(const std::vector<DenseLayer> &layers) {
     int remaining = extra_stages - assigned_extra;
     while (remaining > 0) {
         size_t best_index = 0;
-        for (size_t i = 1; i < layers.size(); ++i) {
+        while (best_index < layers.size() && layers[best_index].activation == "softmax") {
+            ++best_index;
+        }
+        if (best_index >= layers.size()) {
+            break;
+        }
+        for (size_t i = best_index + 1; i < layers.size(); ++i) {
+            if (layers[i].activation == "softmax") {
+                continue;
+            }
             if (fractional[i] > fractional[best_index]) {
                 best_index = i;
             }
@@ -160,7 +187,7 @@ DenseLayer parse_dense_layer(const json &layer_json, int layer_index) {
     layer.index = layer_json.value("index", layer_index);
     layer.input_neurons = layer_json.at("input_neurons").get<int>();
     layer.output_neurons = layer_json.at("output_neurons").get<int>();
-    layer.activation = to_lower(layer_json.value("activation", std::string("none")));
+    layer.activation = normalize_activation(layer_json.value("activation", std::string("none")));
 
     if (!layer_json.contains("weights") || !layer_json.at("weights").is_array()) {
         throw std::runtime_error("layer " + std::to_string(layer.index) + " missing weight matrix");
@@ -230,7 +257,12 @@ std::vector<StageMapping> build_stage_mappings(const std::vector<DenseLayer> &la
     const std::vector<int> stage_counts = allocate_stage_counts(layers);
     std::vector<StageMapping> mappings;
     int stage_cursor = 0;
-    int hidden_input_cursor_bits = 0;
+    std::vector<int> hidden_layer_offsets_bits(layers.size(), 0);
+    int hidden_cursor_bits = 0;
+    for (size_t layer_index = 0; layer_index + 1 < layers.size(); ++layer_index) {
+        hidden_layer_offsets_bits[layer_index] = hidden_cursor_bits;
+        hidden_cursor_bits += layers[layer_index].output_neurons * kNeuronBitwidth;
+    }
 
     for (size_t layer_index = 0; layer_index < layers.size(); ++layer_index) {
         const auto &layer = layers[layer_index];
@@ -241,8 +273,8 @@ std::vector<StageMapping> build_stage_mappings(const std::vector<DenseLayer> &la
 
         const int input_header_id = (layer_index == 0) ? kInputHeaderId : kHiddenHeaderId;
         const int output_header_id = (layer_index + 1 == layers.size()) ? kFinalHeaderId : kHiddenHeaderId;
-        const int input_start_bits = (layer_index == 0) ? 0 : hidden_input_cursor_bits;
-        const int output_start_bits = (layer_index + 1 == layers.size()) ? 0 : hidden_input_cursor_bits;
+        const int input_start_bits = (layer_index == 0) ? 0 : hidden_layer_offsets_bits[layer_index - 1];
+        const int output_start_bits = (layer_index + 1 == layers.size()) ? 0 : hidden_layer_offsets_bits[layer_index];
         const auto chunk_sizes = split_evenly(layer.output_neurons, chunk_count);
         int chunk_offset = 0;
 
@@ -267,9 +299,6 @@ std::vector<StageMapping> build_stage_mappings(const std::vector<DenseLayer> &la
         }
 
         stage_cursor += chunk_count;
-        if (layer_index + 1 != layers.size()) {
-            hidden_input_cursor_bits += layer.output_neurons * kNeuronBitwidth;
-        }
     }
 
     return mappings;
@@ -277,8 +306,8 @@ std::vector<StageMapping> build_stage_mappings(const std::vector<DenseLayer> &la
 
 std::vector<double> flatten_chunk_weights(const DenseLayer &layer, int chunk_begin, int chunk_end) {
     std::vector<double> flat;
-    for (int input_index = 0; input_index < layer.input_neurons; ++input_index) {
-        for (int output_index = chunk_begin; output_index <= chunk_end; ++output_index) {
+    for (int output_index = chunk_begin; output_index <= chunk_end; ++output_index) {
+        for (int input_index = 0; input_index < layer.input_neurons; ++input_index) {
             flat.push_back(layer.weights.at(input_index).at(output_index));
         }
     }
@@ -338,12 +367,14 @@ json build_metadata_context(const std::vector<DenseLayer> &layers, const json &m
         hidden_bits += layers[i].output_neurons * kNeuronBitwidth;
     }
     const int final_bits = layers.back().output_neurons * kNeuronBitwidth;
+    const int input_bytes = ceil_div(input_bits, 8);
+    const int hidden_bytes = ceil_div(hidden_bits, 8);
+    const int final_bytes = ceil_div(final_bits, 8);
 
     json metadata = json::array();
-    metadata.push_back({{"id", kInputHeaderId}, {"length", input_bits}, {"offset", 0}});
-    metadata.push_back({{"id", kHiddenHeaderId}, {"length", hidden_bits}, {"offset", input_bits}});
-    metadata.push_back({{"id", 29}, {"length", final_bits}, {"offset", input_bits + hidden_bits}});
-    metadata.push_back({{"id", kFinalHeaderId}, {"length", 32}, {"offset", input_bits + hidden_bits + final_bits}});
+    metadata.push_back({{"id", kInputHeaderId}, {"length", input_bytes}, {"offset", 0}});
+    metadata.push_back({{"id", kHiddenHeaderId}, {"length", hidden_bytes}, {"offset", input_bytes}});
+    metadata.push_back({{"id", kFinalHeaderId}, {"length", final_bytes}, {"offset", input_bytes + hidden_bytes}});
 
     json root;
     root["model_name"] = manifest_root.value("model_name", std::string("unknown_model"));
@@ -356,7 +387,8 @@ json build_metadata_context(const std::vector<DenseLayer> &layers, const json &m
 json build_processor_stage(const StageMapping &mapping,
                            const DenseLayer &layer,
                            int context_id,
-                           bool is_final_layer) {
+                           bool is_final_layer,
+                           bool is_terminal_stage) {
     const int output_bits = (mapping.chunk_end - mapping.chunk_begin + 1) * kNeuronBitwidth;
     const int input_bits = layer.input_neurons * kNeuronBitwidth;
     const int destination_header = is_final_layer ? kFinalHeaderId : kHiddenHeaderId;
@@ -392,7 +424,7 @@ json build_processor_stage(const StageMapping &mapping,
     processor["matcher"] = make_default_matcher();
     processor["executor"] = json::array({{{"id", 0}, {"parameter_num", 0}, {"primitives", json::array({primitive})}}});
     processor["metadata"] = json::array();
-    processor["next_proc"] = is_final_layer ? -1 : mapping.processor_id + 1;
+    processor["next_proc"] = is_terminal_stage ? -1 : mapping.processor_id + 1;
     return processor;
 }
 
@@ -406,8 +438,10 @@ json build_processor_overlay(const std::vector<DenseLayer> &layers, const std::v
         const int chunk_count = allocate_stage_counts(layers).at(layer_index);
         for (int chunk = 0; chunk < chunk_count; ++chunk, ++mapping_index, ++context_id) {
             const auto &mapping = mappings.at(mapping_index);
+            const bool is_final_layer = layer_index + 1 == layers.size();
+            const bool is_terminal_stage = is_final_layer && chunk + 1 == chunk_count;
             root["processor_" + std::to_string(mapping.processor_id)] =
-                build_processor_stage(mapping, layer, context_id, layer_index + 1 == layers.size());
+                build_processor_stage(mapping, layer, context_id, is_final_layer, is_terminal_stage);
         }
     }
 

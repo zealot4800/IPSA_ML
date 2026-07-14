@@ -11,6 +11,7 @@ DEFAULT_BASE = REPO_ROOT / "rP4-compiler" / "rp4c" / "basic.json"
 DEFAULT_OVERLAY_REL = [
     pathlib.Path("sw-src") / "tables" / "metadata_context.json",
     pathlib.Path("sw-src") / "tables" / "sigmoid_table.json",
+    pathlib.Path("sw-src") / "tables" / "exp_table.json",
     pathlib.Path("sw-src") / "tables" / "processor.json",
 ]
 

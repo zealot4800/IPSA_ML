@@ -1,0 +1,1686 @@
+{
+  "is_incremental": 0,
+  "metadata": [
+    {
+      "id": 30,
+      "length": 8,
+      "offset": 0
+    },
+    {
+      "id": 31,
+      "length": 48,
+      "offset": 8
+    },
+    {
+      "id": 28,
+      "length": 20,
+      "offset": 56
+    }
+  ],
+  "processor_0": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 0,
+              "field_length": 48,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "gateway": {
+      "expressions": [
+        {
+          "type": "EXPR",
+          "value": {
+            "left": {
+              "type": "CONST",
+              "value": 1
+            },
+            "op": "==",
+            "right": {
+              "type": "FIELD",
+              "value": {
+                "field_internal_offset": 0,
+                "field_length": 0,
+                "header_id": 2,
+                "type": "VALID"
+              }
+            }
+          }
+        }
+      ],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": [
+          {
+            "bitmap": 1,
+            "value": {
+              "type": "TABLE",
+              "value": 0
+            }
+          }
+        ]
+      }
+    },
+    "id": 0,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "metadata": [],
+    "next_proc": 1
+  },
+  "processor_1": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 48,
+              "field_length": 48,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 1,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 2,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_10": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 352,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 256,
+                    "header_id": 31,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 10
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 10,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 11,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_11": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 0,
+              "field_length": 160,
+              "header_id": 28,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 256,
+                    "field_length": 128,
+                    "header_id": 31,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 11
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 11,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": -1,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_12": {
+    "executor": [],
+    "id": 12,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": -1,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_13": {
+    "executor": [],
+    "id": 13,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": -1,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_14": {
+    "executor": [],
+    "id": 14,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": -1,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_15": {
+    "executor": [],
+    "id": 15,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": -1,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_2": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 96,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 2
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 2,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 3,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_3": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 128,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 3
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 3,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 4,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_4": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 160,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 4
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 4,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 5,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_5": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 192,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 5
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 5,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 6,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_6": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 224,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 64,
+                    "header_id": 30,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 6
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 6,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 7,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_7": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 256,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 256,
+                    "header_id": 31,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 7
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 7,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 8,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_8": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 288,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 256,
+                    "header_id": 31,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 8
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 8,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 9,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "processor_9": {
+    "executor": [
+      {
+        "id": 0,
+        "parameter_num": 0,
+        "primitives": [
+          {
+            "lvalue": {
+              "field_internal_offset": 320,
+              "field_length": 32,
+              "header_id": 31,
+              "type": "FIELD"
+            },
+            "rvalue": {
+              "type": "EXPR",
+              "value": {
+                "left": {
+                  "type": "FIELD",
+                  "value": {
+                    "field_internal_offset": 0,
+                    "field_length": 256,
+                    "header_id": 31,
+                    "type": "FIELD"
+                  }
+                },
+                "op": "npb",
+                "right": {
+                  "type": "CONST",
+                  "value": 9
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "id": 9,
+    "matcher": [
+      {
+        "field_infos": [],
+        "id": 0,
+        "key_memory": [],
+        "match_type": "EXACT",
+        "miss_action_id": 0,
+        "no_table": 1
+      }
+    ],
+    "metadata": [],
+    "next_proc": 10,
+    "parser": {
+      "levels": [],
+      "parser_level": 0
+    },
+    "gateway": {
+      "expressions": [],
+      "next_table": {
+        "default": {
+          "type": "STAGE",
+          "value": -1
+        },
+        "entries": []
+      }
+    }
+  },
+  "model_name": "CIC-IDS-2018-PCAPS1-f10_p1_mlp_hw_auto_16x8",
+  "neuron_primitive_contexts": [
+    {
+      "activation": "relu",
+      "biases": [
+        271,
+        -702,
+        -2746
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 0,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 3,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        19569,
+        11344,
+        -5907,
+        -10750,
+        237,
+        -9252,
+        14935,
+        10286,
+        -1045,
+        -11186,
+        13080,
+        5255
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        796,
+        -667,
+        970
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 1,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 3,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        9319,
+        16361,
+        -9530,
+        11852,
+        -901,
+        -10225,
+        20467,
+        3843,
+        20240,
+        -17214,
+        1442,
+        -13454
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        809,
+        -1050
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 2,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        -8053,
+        -16793,
+        -2765,
+        -10703,
+        9373,
+        322,
+        -13940,
+        -935
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        -989,
+        -835
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 3,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        15160,
+        -2795,
+        -9313,
+        7360,
+        16141,
+        -6811,
+        6761,
+        -10347
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        2426,
+        128
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 4,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        9082,
+        3140,
+        13255,
+        10897,
+        -3660,
+        -2809,
+        10364,
+        -15173
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        -1687,
+        -1996
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 5,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        -650,
+        11914,
+        1950,
+        9278,
+        -8413,
+        14622,
+        -14795,
+        -18338
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        528,
+        -1960
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 6,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 4,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        9486,
+        -16595,
+        13762,
+        5096,
+        11250,
+        -12886,
+        6683,
+        -10360
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        -980,
+        -1541
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 7,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 16,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        -11505,
+        -15626,
+        -2012,
+        10612,
+        8203,
+        1891,
+        -11740,
+        6500,
+        -5075,
+        16023,
+        12463,
+        15715,
+        6554,
+        -14105,
+        -3485,
+        4915,
+        -2981,
+        3368,
+        11989,
+        -11063,
+        17529,
+        -16767,
+        -11333,
+        5786,
+        10454,
+        -8522,
+        -4910,
+        -4112,
+        13991,
+        8144,
+        -20449,
+        -14021
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        855,
+        -534
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 8,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 16,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        -2158,
+        13291,
+        -18471,
+        13801,
+        4843,
+        -6737,
+        2244,
+        -6418,
+        -7592,
+        -13684,
+        3357,
+        5308,
+        9916,
+        10781,
+        -296,
+        -11729,
+        -9476,
+        9268,
+        13981,
+        -807,
+        -10943,
+        -7826,
+        -15119,
+        9219,
+        2232,
+        8379,
+        -2121,
+        -6032,
+        6388,
+        -7641,
+        -14828,
+        6958
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        -512,
+        -381
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 9,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 16,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        7596,
+        -3527,
+        -10034,
+        -6977,
+        -15910,
+        -15454,
+        -11514,
+        -13142,
+        11112,
+        11911,
+        -20229,
+        6000,
+        12159,
+        5409,
+        -11914,
+        -975,
+        2863,
+        -21957,
+        -8315,
+        1104,
+        -1369,
+        -958,
+        -19023,
+        1794,
+        -14280,
+        -13284,
+        12103,
+        10673,
+        14411,
+        6470,
+        1895,
+        12784
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "relu",
+      "biases": [
+        947,
+        -2778
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 10,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 16,
+      "num_neurons": 2,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        -9471,
+        -1208,
+        7385,
+        -12008,
+        12808,
+        1714,
+        6000,
+        5829,
+        3664,
+        -6349,
+        -21242,
+        7311,
+        15225,
+        8353,
+        -20581,
+        -2835,
+        9037,
+        -14727,
+        984,
+        -9922,
+        -231,
+        1509,
+        -8885,
+        2180,
+        -9837,
+        1069,
+        -11786,
+        -3139,
+        -1968,
+        -722,
+        9386,
+        10654
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    },
+    {
+      "activation": "softmax",
+      "biases": [
+        -23438,
+        1935,
+        -12760,
+        -1725,
+        1711,
+        -4939,
+        32767,
+        -28965,
+        -8285,
+        975
+      ],
+      "biases_quantization_bits": 16,
+      "biases_quantization_scale": 32768,
+      "id": 11,
+      "input_bitwidth": 16,
+      "inputs_signed": true,
+      "num_inputs": 8,
+      "num_neurons": 10,
+      "output_bitwidth": 16,
+      "output_shift": 0,
+      "weights": [
+        11795,
+        16033,
+        9741,
+        -19391,
+        -8697,
+        -2734,
+        15400,
+        -10615,
+        -10134,
+        3712,
+        6559,
+        -6628,
+        21104,
+        4781,
+        -1459,
+        -18333,
+        -12798,
+        14710,
+        -7588,
+        10584,
+        -10700,
+        -926,
+        -11323,
+        10350,
+        -17049,
+        -14587,
+        18574,
+        582,
+        -7396,
+        9957,
+        -16176,
+        -11855,
+        5425,
+        9958,
+        10375,
+        -3167,
+        9421,
+        -2765,
+        6098,
+        12358,
+        -14410,
+        17064,
+        -21962,
+        11025,
+        14568,
+        15575,
+        9541,
+        -8484,
+        -8656,
+        8140,
+        -4141,
+        -14423,
+        14343,
+        -285,
+        15219,
+        4926,
+        -14475,
+        7999,
+        -10507,
+        12016,
+        11438,
+        10194,
+        14199,
+        16249,
+        9870,
+        21545,
+        -6378,
+        -20517,
+        -4494,
+        23222,
+        -14553,
+        14790,
+        1916,
+        11,
+        14037,
+        -2321,
+        4478,
+        -1199,
+        -1825,
+        -16094
+      ],
+      "weights_quantization_bits": 16,
+      "weights_quantization_scale": 32768,
+      "weights_signed": true
+    }
+  ],
+  "source_model": "/home/zealot/DataPlaneML/SwFramework/saved_models/CIC-IDS-2018-PCAPS1-f10_p1_mlp_hw_auto_16x8.keras",
+  "sigmoid_table": {
+    "output_bitwidth": 16,
+    "step": 1.0,
+    "entries": [
+      {
+        "input": -16,
+        "value": 0
+      },
+      {
+        "input": -15,
+        "value": 0
+      },
+      {
+        "input": -14,
+        "value": 0
+      },
+      {
+        "input": -13,
+        "value": 0
+      },
+      {
+        "input": -12,
+        "value": 0
+      },
+      {
+        "input": -11,
+        "value": 1
+      },
+      {
+        "input": -10,
+        "value": 3
+      },
+      {
+        "input": -9,
+        "value": 8
+      },
+      {
+        "input": -8,
+        "value": 22
+      },
+      {
+        "input": -7,
+        "value": 60
+      },
+      {
+        "input": -6,
+        "value": 162
+      },
+      {
+        "input": -5,
+        "value": 439
+      },
+      {
+        "input": -4,
+        "value": 1179
+      },
+      {
+        "input": -3,
+        "value": 3108
+      },
+      {
+        "input": -2,
+        "value": 7812
+      },
+      {
+        "input": -1,
+        "value": 17625
+      },
+      {
+        "input": 0,
+        "value": 32768
+      },
+      {
+        "input": 1,
+        "value": 47910
+      },
+      {
+        "input": 2,
+        "value": 57723
+      },
+      {
+        "input": 3,
+        "value": 62427
+      },
+      {
+        "input": 4,
+        "value": 64356
+      },
+      {
+        "input": 5,
+        "value": 65096
+      },
+      {
+        "input": 6,
+        "value": 65373
+      },
+      {
+        "input": 7,
+        "value": 65475
+      },
+      {
+        "input": 8,
+        "value": 65513
+      },
+      {
+        "input": 9,
+        "value": 65527
+      },
+      {
+        "input": 10,
+        "value": 65532
+      },
+      {
+        "input": 11,
+        "value": 65534
+      },
+      {
+        "input": 12,
+        "value": 65535
+      },
+      {
+        "input": 13,
+        "value": 65535
+      },
+      {
+        "input": 14,
+        "value": 65535
+      },
+      {
+        "input": 15,
+        "value": 65535
+      },
+      {
+        "input": 16,
+        "value": 65535
+      }
+    ]
+  },
+  "exp_table": {
+    "step": 1.0,
+    "value_scale": 65535,
+    "entries": [
+      {
+        "input": -16,
+        "value": 1.125351747192591e-07
+      },
+      {
+        "input": -15,
+        "value": 3.059023205018258e-07
+      },
+      {
+        "input": -14,
+        "value": 8.315287191035622e-07
+      },
+      {
+        "input": -13,
+        "value": 2.2603294069810542e-06
+      },
+      {
+        "input": -12,
+        "value": 6.14421235332821e-06
+      },
+      {
+        "input": -11,
+        "value": 1.670170079024566e-05
+      },
+      {
+        "input": -10,
+        "value": 4.539992976248485e-05
+      },
+      {
+        "input": -9,
+        "value": 0.00012340980408667956
+      },
+      {
+        "input": -8,
+        "value": 0.00033546262790251185
+      },
+      {
+        "input": -7,
+        "value": 0.0009118819655545162
+      },
+      {
+        "input": -6,
+        "value": 0.0024787521766663585
+      },
+      {
+        "input": -5,
+        "value": 0.006737946999085467
+      },
+      {
+        "input": -4,
+        "value": 0.01831563888873418
+      },
+      {
+        "input": -3,
+        "value": 0.049787068367863944
+      },
+      {
+        "input": -2,
+        "value": 0.1353352832366127
+      },
+      {
+        "input": -1,
+        "value": 0.36787944117144233
+      },
+      {
+        "input": 0,
+        "value": 1.0
+      }
+    ]
+  }
+}

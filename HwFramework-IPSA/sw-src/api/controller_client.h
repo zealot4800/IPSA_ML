@@ -667,6 +667,7 @@ namespace api {
             switch (activation) {
                 case ActivationFunction::RELU: return rp4::ActivationFunction::ACT_RELU;
                 case ActivationFunction::SIGMOID: return rp4::ActivationFunction::ACT_SIGMOID;
+                case ActivationFunction::SOFTMAX: return rp4::ActivationFunction::ACT_SOFTMAX;
                 case ActivationFunction::NONE:
                 default: return rp4::ActivationFunction::ACT_NONE;
             }
