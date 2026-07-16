@@ -53,7 +53,6 @@ public:
     }
 
     int send_packet(int if_index, Buffer buffer, uint32_t len) {
-        std::cout<< ">>>>>> in here" <<std::endl;
         return pcap_inject(pcap_handle[if_index], buffer, len);
     }
 };

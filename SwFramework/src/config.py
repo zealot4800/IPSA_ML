@@ -57,6 +57,17 @@ class SearchConfig:
 
 
 @dataclass(frozen=True)
+class QuantizationConfig:
+    min_shift: int
+    max_shift: int
+    zero_threshold: float
+    fine_tune_epochs: int
+    learning_rate: float
+    source_model_suffix: str
+    float_warmup_epochs: int
+
+
+@dataclass(frozen=True)
 class AppConfig:
     mode: str
     paths: PathsConfig
@@ -64,6 +75,7 @@ class AppConfig:
     inspect: InspectConfig
     training: TrainingConfig
     search: SearchConfig
+    quantization: QuantizationConfig
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> AppConfig:
@@ -87,6 +99,7 @@ def parse_config(raw: dict[str, Any]) -> AppConfig:
     inspect = raw.get("inspect", {})
     training = raw.get("training", {})
     search = raw.get("search", {})
+    quantization = raw.get("quantization", {})
 
     dataset_root = resolve_project_path(paths.get("dataset_root", "dataset"))
     model_dir = resolve_project_path(paths.get("model_dir", "saved_models"))
@@ -137,6 +150,15 @@ def parse_config(raw: dict[str, Any]) -> AppConfig:
         search=SearchConfig(
             min_accuracy=float(search.get("min_accuracy", 0.98)),
             candidates=parse_search_candidates(search.get("candidates", [])),
+        ),
+        quantization=QuantizationConfig(
+            min_shift=int(quantization.get("min_shift", -8)),
+            max_shift=int(quantization.get("max_shift", 2)),
+            zero_threshold=float(quantization.get("zero_threshold", 2 ** -8)),
+            fine_tune_epochs=int(quantization.get("fine_tune_epochs", 10)),
+            learning_rate=float(quantization.get("learning_rate", 1e-4)),
+            source_model_suffix=str(quantization.get("source_model_suffix", "")).strip(),
+            float_warmup_epochs=int(quantization.get("float_warmup_epochs", training.get("epochs", 10))),
         ),
     )
 

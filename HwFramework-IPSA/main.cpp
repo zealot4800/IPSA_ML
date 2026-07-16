@@ -11,9 +11,13 @@
 #include <gflags/gflags.h>
 #include <glog/logging.h>
 #include <unistd.h>
+#include <chrono>
 #include <thread>
 
 DEFINE_string(ifconf, "../../sw-src/conf/switch.yml", "Interfaces");
+DEFINE_bool(packet_dump, true, "Print per-packet debug output.");
+DEFINE_bool(benchmark, false, "Disable per-packet output and print throughput counters.");
+DEFINE_int32(stats_interval_ms, 1000, "Benchmark stats interval in milliseconds.");
 
 #define PIPE
 
@@ -96,6 +100,9 @@ int main(int argc, char *argv[]) {
 
     google::InitGoogleLogging(argv[0]);
     gflags::ParseCommandLineFlags(&argc, &argv, true);
+    if (FLAGS_benchmark) {
+        FLAGS_packet_dump = false;
+    }
     net_config_init(FLAGS_ifconf);
 
     auto pipe = new Pipeline(PROC_NUM);
@@ -110,23 +117,37 @@ int main(int argc, char *argv[]) {
 
     PhysicalLayer phy;
     FieldInfo fd {31, 9, 9};
+    uint64_t rx_packets = 0;
+    uint64_t tx_packets = 0;
+    uint64_t dropped_packets = 0;
+    uint64_t rx_bytes = 0;
+    uint64_t tx_bytes = 0;
+    auto last_stats = std::chrono::steady_clock::now();
+
     while(true) {
         uint8_t packet[BUFSIZ];
         int if_index;
-        std::cout << "nonononono" << std::endl;
         uint32_t recv_len = phy.recv_packet(packet, -1, if_index);
-        std::cout << "===== IN PACKET ======\n";
-        std::cout << "Ingress interface index: " << if_index << "\n";
-        std::cout << "Rx length: " << recv_len << "\n";
-        print_packet(packet, recv_len);
-
-        for(int i = 0; i < recv_len; i ++) {
-            if(i % 12 == 0 && i != 0) {
-                std::cout << std::endl;
-            }
-            std::cout << (int)packet[i] << "  ";
+        if (recv_len == 0) {
+            continue;
         }
-        std::cout << std::endl;
+        rx_packets++;
+        rx_bytes += recv_len;
+
+        if (FLAGS_packet_dump) {
+            std::cout << "===== IN PACKET ======\n";
+            std::cout << "Ingress interface index: " << if_index << "\n";
+            std::cout << "Rx length: " << recv_len << "\n";
+            print_packet(packet, recv_len);
+
+            for(int i = 0; i < recv_len; i ++) {
+                if(i % 12 == 0 && i != 0) {
+                    std::cout << std::endl;
+                }
+                std::cout << (int)packet[i] << "  ";
+            }
+            std::cout << std::endl;
+        }
 
 #ifdef PIPE
         auto phv = init_phv(packet, recv_len, if_index, pipe);
@@ -134,7 +155,9 @@ int main(int argc, char *argv[]) {
         pipe->execute(phv);
 
         uint32_t out_port = get_field_value(fd, phv);
-        std::cout << "egress interface port: " << out_port << "\n";
+        if (FLAGS_packet_dump) {
+            std::cout << "egress interface port: " << out_port << "\n";
+        }
 #endif
 
 #ifndef PIPE
@@ -145,7 +168,9 @@ int main(int argc, char *argv[]) {
         try {
 
             if (out_port) {
-                std::cout << "===== OUT PACKET ======\n";
+                if (FLAGS_packet_dump) {
+                    std::cout << "===== OUT PACKET ======\n";
+                }
                 for (int if_idx = 0; if_idx < glb.num_if; if_idx++) {
                     if ((out_port >> if_idx) & 1) {
                         LOG(INFO) << "Emit via " << glb.if_names[if_idx];
@@ -154,7 +179,9 @@ int main(int argc, char *argv[]) {
 #ifdef PIPE
                             memcpy(packet, phv->packet, recv_len * sizeof(uint8_t));
                             refresh_ipv4_checksum(packet, recv_len);
-                            print_packet(packet, recv_len);
+                            if (FLAGS_packet_dump) {
+                                print_packet(packet, recv_len);
+                            }
 #endif
                             auto eth_hdr = (ether_header *) packet;
                             memcpy(eth_hdr->ether_shost, &glb.if_macs[if_idx], sizeof(ether_addr));
@@ -168,22 +195,31 @@ int main(int argc, char *argv[]) {
 #endif
                         }
 
-                    for(int i = 0; i < recv_len; i ++) {
-                        if(i % 12 == 0 && i != 0) {
-                            std::cout << std::endl;
+                    if (FLAGS_packet_dump) {
+                        for(int i = 0; i < recv_len; i ++) {
+                            if(i % 12 == 0 && i != 0) {
+                                std::cout << std::endl;
+                            }
+                            std::cout << (int)packet[i] << "  ";
                         }
-                        std::cout << (int)packet[i] << "  ";
-                    }
-                    std::cout << std::endl;
+                        std::cout << std::endl;
                         std::cout << "Egress interface index: " << if_idx << "\n";
                         std::cout << "Tx length: " << recv_len << "\n";
                         print_packet(packet, recv_len);
-                        phy.send_packet(if_idx, packet, recv_len);
-                        std::cout << "send ok!" << std::endl;
+                    }
+                        int sent = phy.send_packet(if_idx, packet, recv_len);
+                        if (sent > 0) {
+                            tx_packets++;
+                            tx_bytes += static_cast<uint64_t>(sent);
+                        }
+                        if (FLAGS_packet_dump) {
+                            std::cout << "send ok!" << std::endl;
+                        }
                     }
                 }
             } else {
                 // standard_metadata.egress_port = 0; is the tag to drop packet
+                dropped_packets++;
                 LOG(INFO) << "Dropping packet";
 //                break;
             }
@@ -192,11 +228,34 @@ int main(int argc, char *argv[]) {
                 LOG(ERROR) << e.what();
         }
 
-//        for(auto & parsed_header : phv->parsed_headers) {
-//            delete parsed_header;
-//        }
-//        delete phv->match_value;
-//        delete phv;  // auto delete
+        if (FLAGS_benchmark) {
+            auto now = std::chrono::steady_clock::now();
+            auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_stats).count();
+            if (elapsed_ms >= FLAGS_stats_interval_ms) {
+                double seconds = static_cast<double>(elapsed_ms) / 1000.0;
+                double rx_mpps = static_cast<double>(rx_packets) / seconds / 1000000.0;
+                double tx_mpps = static_cast<double>(tx_packets) / seconds / 1000000.0;
+                double rx_gbps = static_cast<double>(rx_bytes) * 8.0 / seconds / 1000000000.0;
+                double tx_gbps = static_cast<double>(tx_bytes) * 8.0 / seconds / 1000000000.0;
+                std::cout << "BENCH "
+                          << "rx_mpps=" << rx_mpps
+                          << " tx_mpps=" << tx_mpps
+                          << " rx_gbps=" << rx_gbps
+                          << " tx_gbps=" << tx_gbps
+                          << " drops=" << dropped_packets
+                          << std::endl;
+                rx_packets = 0;
+                tx_packets = 0;
+                dropped_packets = 0;
+                rx_bytes = 0;
+                tx_bytes = 0;
+                last_stats = now;
+            }
+        }
+
+#ifdef PIPE
+        delete phv;
+#endif
     }
 
     return 0;

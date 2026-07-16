@@ -168,8 +168,8 @@ struct PHV {
     bool tcam_miss;
     uint8_t miss_act = 2;
 
-    uint8_t * match_value;
-    int match_value_len;
+    uint8_t * match_value = nullptr;
+    int match_value_len = 0;
 
     bool hit = false;
 
@@ -191,6 +191,15 @@ struct PHV {
         tcam_miss = true;
         cur_trans_key = 0xffff; 
         bitmap = 0;
+    }
+
+    ~PHV() {
+        for(auto & parsed_header : parsed_headers) {
+            delete parsed_header;
+            parsed_header = nullptr;
+        }
+        delete[] match_value;
+        match_value = nullptr;
     }
 };
 

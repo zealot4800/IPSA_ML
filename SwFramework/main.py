@@ -27,6 +27,10 @@ def main() -> None:
         export_keras_model_manifest(config)
     elif config.mode == "search_hardware_model":
         search_hardware_model(config)
+    elif config.mode == "train_power2_qat":
+        from power2_qat import train_power2_qat
+
+        train_power2_qat(config)
     else:
         raise SystemExit(f"Unsupported mode in SwFramework/config/config.yaml: {config.mode}")
 

@@ -1,4 +1,4 @@
-mode: search_hardware_model
+mode: train_power2_qat
 
 paths:
   dataset_root: dataset
@@ -8,7 +8,7 @@ paths:
 dataset:
   name: CIC-IDS-2018-PCAPS1-f10
   packet_view: 1
-  model_suffix: hw_auto
+  model_suffix: hw_auto_pow2_32x16
   train_key: ungrouped_train_df
   test_key: ungrouped_test_df
   target_column: Label
@@ -29,14 +29,26 @@ inspect:
   sample_rows: 3
 
 training:
-  epochs: 5
+  epochs: 8
   batch_size: 64
   validation_split: 0.2
   random_seed: 42
   hidden_layers:
-    - units: 8
+    - units: 32
       activation: relu
       dropout: 0.0
+    - units: 16
+      activation: relu
+      dropout: 0.0
+
+quantization:
+  min_shift: -8
+  max_shift: 2
+  zero_threshold: 0.00390625
+  float_warmup_epochs: 8
+  fine_tune_epochs: 15
+  learning_rate: 0.0001
+  source_model_suffix: hw_auto_32x16
 
 search:
   min_accuracy: 0.98
@@ -48,3 +60,4 @@ search:
     - [8, 4]
     - [8, 8]
     - [16, 8]
+    - [32, 16]
