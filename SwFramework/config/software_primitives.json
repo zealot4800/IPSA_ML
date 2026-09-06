@@ -1,0 +1,48 @@
+{
+  "catalogue_id": "dataplaneml.software-primitives",
+  "catalogue_version": "1.0.0",
+  "primitives": [
+    {
+      "identifier": "neuron_block",
+      "version": "1.0.0",
+      "input_schema": {"x": {"dtype": "float32", "shape": ["batch", "inputs"]}},
+      "output_schema": {"z": {"dtype": "float32", "shape": ["batch", "outputs"]}},
+      "parameter_schema": {
+        "weights": {"dtype": "float32", "shape": ["inputs", "outputs"], "layout": "input_output"},
+        "bias": {"dtype": "float32", "shape": ["outputs"]}
+      },
+      "shape_constraints": ["x.shape[1] == weights.shape[0]", "weights.shape[1] == bias.shape[0]"],
+      "semantics": "z[b,j] = sum_i(x[b,i] * weights[i,j]) + bias[j]",
+      "reference_implementation": "neuron_block"
+    },
+    {
+      "identifier": "relu", "version": "1.0.0",
+      "input_schema": {"x": {"dtype": "float32", "shape": ["..."]}},
+      "output_schema": {"y": {"dtype": "float32", "shape": ["..."]}},
+      "parameter_schema": {}, "shape_constraints": ["y.shape == x.shape"],
+      "semantics": "y = max(0, x) elementwise", "reference_implementation": "relu"
+    },
+    {
+      "identifier": "sigmoid", "version": "1.0.0",
+      "input_schema": {"x": {"dtype": "float32", "shape": ["..."]}},
+      "output_schema": {"y": {"dtype": "float32", "shape": ["..."]}},
+      "parameter_schema": {}, "shape_constraints": ["y.shape == x.shape"],
+      "semantics": "y = 1 / (1 + exp(-x)) elementwise", "reference_implementation": "sigmoid"
+    },
+    {
+      "identifier": "softmax", "version": "1.0.0",
+      "input_schema": {"x": {"dtype": "float32", "shape": ["batch", "classes"]}},
+      "output_schema": {"y": {"dtype": "float32", "shape": ["batch", "classes"]}},
+      "parameter_schema": {}, "shape_constraints": ["y.shape == x.shape"],
+      "semantics": "y[b,j] = exp(x[b,j]) / sum_k(exp(x[b,k])) with stable shifting",
+      "reference_implementation": "softmax"
+    },
+    {
+      "identifier": "identity", "version": "1.0.0",
+      "input_schema": {"x": {"dtype": "float32", "shape": ["..."]}},
+      "output_schema": {"y": {"dtype": "float32", "shape": ["..."]}},
+      "parameter_schema": {}, "shape_constraints": ["y.shape == x.shape"],
+      "semantics": "y = x", "reference_implementation": "identity"
+    }
+  ]
+}

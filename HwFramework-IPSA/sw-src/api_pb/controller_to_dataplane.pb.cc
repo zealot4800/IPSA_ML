@@ -868,15 +868,25 @@ constexpr NeuronPrimitiveContext::NeuronPrimitiveContext(
   , _weights_cached_byte_size_(0)
   , biases_()
   , _biases_cached_byte_size_(0)
+  , inputscaleexponents_()
+  , _inputscaleexponents_cached_byte_size_(0)
   , contextid_(0u)
   , numinputs_(0u)
   , numneurons_(0u)
   , inputbitwidth_(0u)
   , outputbitwidth_(0u)
   , outputshift_(0u)
+  , activation_(0)
+
   , inputsaresigned_(false)
   , weightsaresigned_(false)
-  , activation_(0)
+  , poweroftwoweights_(false)
+  , nearestevenrounding_(false)
+  , accumulatorscaleexponent_(0)
+  , accumulatorbitwidth_(0u)
+  , outputscaleexponent_(0)
+  , saturatingarithmetic_(false)
+  , classification_(0)
 {}
 struct NeuronPrimitiveContextDefaultTypeInternal {
   constexpr NeuronPrimitiveContextDefaultTypeInternal()
@@ -936,9 +946,37 @@ struct ClearNeuronPrimitiveContextsRespDefaultTypeInternal {
   };
 };
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT ClearNeuronPrimitiveContextsRespDefaultTypeInternal _ClearNeuronPrimitiveContextsResp_default_instance_;
+constexpr RunQuantizedModelReq::RunQuantizedModelReq(
+  ::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized)
+  : features_()
+  , _features_cached_byte_size_(0){}
+struct RunQuantizedModelReqDefaultTypeInternal {
+  constexpr RunQuantizedModelReqDefaultTypeInternal()
+    : _instance(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized{}) {}
+  ~RunQuantizedModelReqDefaultTypeInternal() {}
+  union {
+    RunQuantizedModelReq _instance;
+  };
+};
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT RunQuantizedModelReqDefaultTypeInternal _RunQuantizedModelReq_default_instance_;
+constexpr RunQuantizedModelResp::RunQuantizedModelResp(
+  ::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized)
+  : error_(&::PROTOBUF_NAMESPACE_ID::internal::fixed_address_empty_string)
+  , res_(0)
+
+  , prediction_(0u){}
+struct RunQuantizedModelRespDefaultTypeInternal {
+  constexpr RunQuantizedModelRespDefaultTypeInternal()
+    : _instance(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized{}) {}
+  ~RunQuantizedModelRespDefaultTypeInternal() {}
+  union {
+    RunQuantizedModelResp _instance;
+  };
+};
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT RunQuantizedModelRespDefaultTypeInternal _RunQuantizedModelResp_default_instance_;
 }  // namespace rp4
-static ::PROTOBUF_NAMESPACE_ID::Metadata file_level_metadata_controller_5fto_5fdataplane_2eproto[67];
-static const ::PROTOBUF_NAMESPACE_ID::EnumDescriptor* file_level_enum_descriptors_controller_5fto_5fdataplane_2eproto[8];
+static ::PROTOBUF_NAMESPACE_ID::Metadata file_level_metadata_controller_5fto_5fdataplane_2eproto[69];
+static const ::PROTOBUF_NAMESPACE_ID::EnumDescriptor* file_level_enum_descriptors_controller_5fto_5fdataplane_2eproto[9];
 static constexpr ::PROTOBUF_NAMESPACE_ID::ServiceDescriptor const** file_level_service_descriptors_controller_5fto_5fdataplane_2eproto = nullptr;
 
 const ::PROTOBUF_NAMESPACE_ID::uint32 TableStruct_controller_5fto_5fdataplane_2eproto::offsets[] PROTOBUF_SECTION_VARIABLE(protodesc_cold) = {
@@ -1469,6 +1507,14 @@ const ::PROTOBUF_NAMESPACE_ID::uint32 TableStruct_controller_5fto_5fdataplane_2e
   PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, weights_),
   PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, biases_),
   PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, activation_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, poweroftwoweights_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, inputscaleexponents_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, accumulatorscaleexponent_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, accumulatorbitwidth_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, outputscaleexponent_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, nearestevenrounding_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, saturatingarithmetic_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, classification_),
   ~0u,  // no _has_bits_
   PROTOBUF_FIELD_OFFSET(::rp4::LoadNeuronPrimitiveContextReq, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -1496,6 +1542,22 @@ const ::PROTOBUF_NAMESPACE_ID::uint32 TableStruct_controller_5fto_5fdataplane_2e
   ~0u,  // no _weak_field_map_
   ~0u,  // no _inlined_string_donated_
   PROTOBUF_FIELD_OFFSET(::rp4::ClearNeuronPrimitiveContextsResp, res_),
+  ~0u,  // no _has_bits_
+  PROTOBUF_FIELD_OFFSET(::rp4::RunQuantizedModelReq, _internal_metadata_),
+  ~0u,  // no _extensions_
+  ~0u,  // no _oneof_case_
+  ~0u,  // no _weak_field_map_
+  ~0u,  // no _inlined_string_donated_
+  PROTOBUF_FIELD_OFFSET(::rp4::RunQuantizedModelReq, features_),
+  ~0u,  // no _has_bits_
+  PROTOBUF_FIELD_OFFSET(::rp4::RunQuantizedModelResp, _internal_metadata_),
+  ~0u,  // no _extensions_
+  ~0u,  // no _oneof_case_
+  ~0u,  // no _weak_field_map_
+  ~0u,  // no _inlined_string_donated_
+  PROTOBUF_FIELD_OFFSET(::rp4::RunQuantizedModelResp, res_),
+  PROTOBUF_FIELD_OFFSET(::rp4::RunQuantizedModelResp, prediction_),
+  PROTOBUF_FIELD_OFFSET(::rp4::RunQuantizedModelResp, error_),
 };
 static const ::PROTOBUF_NAMESPACE_ID::internal::MigrationSchema schemas[] PROTOBUF_SECTION_VARIABLE(protodesc_cold) = {
   { 0, -1, -1, sizeof(::rp4::HeaderInfo)},
@@ -1561,10 +1623,12 @@ static const ::PROTOBUF_NAMESPACE_ID::internal::MigrationSchema schemas[] PROTOB
   { 497, -1, -1, sizeof(::rp4::ClearExpTableReq)},
   { 503, -1, -1, sizeof(::rp4::ClearExpTableResp)},
   { 510, -1, -1, sizeof(::rp4::NeuronPrimitiveContext)},
-  { 527, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextReq)},
-  { 534, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextResp)},
-  { 541, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsReq)},
-  { 547, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsResp)},
+  { 535, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextReq)},
+  { 542, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextResp)},
+  { 549, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsReq)},
+  { 555, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsResp)},
+  { 562, -1, -1, sizeof(::rp4::RunQuantizedModelReq)},
+  { 569, -1, -1, sizeof(::rp4::RunQuantizedModelResp)},
 };
 
 static ::PROTOBUF_NAMESPACE_ID::Message const * const file_default_instances[] = {
@@ -1635,6 +1699,8 @@ static ::PROTOBUF_NAMESPACE_ID::Message const * const file_default_instances[] =
   reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::rp4::_LoadNeuronPrimitiveContextResp_default_instance_),
   reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::rp4::_ClearNeuronPrimitiveContextsReq_default_instance_),
   reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::rp4::_ClearNeuronPrimitiveContextsResp_default_instance_),
+  reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::rp4::_RunQuantizedModelReq_default_instance_),
+  reinterpret_cast<const ::PROTOBUF_NAMESPACE_ID::Message*>(&::rp4::_RunQuantizedModelResp_default_instance_),
 };
 
 const char descriptor_table_protodef_controller_5fto_5fdataplane_2eproto[] PROTOBUF_SECTION_VARIABLE(protodesc_cold) =
@@ -1744,84 +1810,98 @@ const char descriptor_table_protodef_controller_5fto_5fdataplane_2eproto[] PROTO
   "\030\002 \001(\r\022\022\n\nvalueScale\030\003 \001(\r\")\n\020LoadExpTab"
   "leResp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\"\022\n\020ClearEx"
   "pTableReq\"*\n\021ClearExpTableResp\022\025\n\003res\030\001 "
-  "\001(\0162\010.rp4.Res\"\227\002\n\026NeuronPrimitiveContext"
+  "\001(\0162\010.rp4.Res\"\233\004\n\026NeuronPrimitiveContext"
   "\022\021\n\tcontextId\030\001 \001(\r\022\021\n\tnumInputs\030\002 \001(\r\022\022"
   "\n\nnumNeurons\030\003 \001(\r\022\025\n\rinputBitwidth\030\004 \001("
   "\r\022\026\n\016outputBitwidth\030\005 \001(\r\022\023\n\013outputShift"
   "\030\006 \001(\r\022\027\n\017inputsAreSigned\030\007 \001(\010\022\030\n\020weigh"
   "tsAreSigned\030\010 \001(\010\022\017\n\007weights\030\t \003(\021\022\016\n\006bi"
-  "ases\030\n \003(\021\022+\n\nactivation\030\013 \001(\0162\027.rp4.Act"
-  "ivationFunction\"M\n\035LoadNeuronPrimitiveCo"
-  "ntextReq\022,\n\007context\030\001 \001(\0132\033.rp4.NeuronPr"
-  "imitiveContext\"7\n\036LoadNeuronPrimitiveCon"
-  "textResp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\"!\n\037Clear"
-  "NeuronPrimitiveContextsReq\"9\n ClearNeuro"
-  "nPrimitiveContextsResp\022\025\n\003res\030\001 \001(\0162\010.rp"
-  "4.Res*\027\n\003Res\022\006\n\002OK\020\000\022\010\n\004FAIL\020\001*1\n\tFieldT"
-  "ype\022\006\n\002FD\020\000\022\t\n\005VALID\020\001\022\007\n\003HIT\020\002\022\010\n\004MISS\020"
-  "\003*M\n\rParameterType\022\014\n\010CONSTANT\020\000\022\n\n\006HEAD"
-  "ER\020\001\022\t\n\005FIELD\020\002\022\t\n\005PARAM\020\003\022\014\n\010OPERATOR\020\004"
-  "*A\n\014RelationCode\022\006\n\002GT\020\000\022\007\n\003GTE\020\001\022\006\n\002LT\020"
-  "\002\022\007\n\003LTE\020\003\022\006\n\002EQ\020\004\022\007\n\003NEQ\020\005*%\n\rGateEntry"
-  "Type\022\t\n\005TABLE\020\000\022\t\n\005STAGE\020\001*,\n\tMatchType\022"
-  "\t\n\005EXACT\020\000\022\013\n\007TERNARY\020\001\022\007\n\003LPM\020\002*\330\001\n\006OpC"
-  "ode\022\007\n\003ADD\020\000\022\007\n\003SUB\020\001\022\r\n\tSET_FIELD\020\002\022\016\n\n"
-  "COPY_FIELD\020\003\022\016\n\nSHIFT_LEFT\020\004\022\017\n\013SHIFT_RI"
-  "GHT\020\005\022\013\n\007BIT_AND\020\006\022\n\n\006BIT_OR\020\007\022\013\n\007BIT_XO"
-  "R\020\010\022\013\n\007BIT_NEG\020\t\022\007\n\003MUL\020\n\022\007\n\003DIV\020\013\022\024\n\020NE"
-  "URON_PRIMITIVE\020\014\022\022\n\016SIGMOID_LOOKUP\020\r\022\r\n\t"
-  "SUM_BLOCK\020\016*R\n\022ActivationFunction\022\014\n\010ACT"
-  "_NONE\020\000\022\014\n\010ACT_RELU\020\001\022\017\n\013ACT_SIGMOID\020\002\022\017"
-  "\n\013ACT_SOFTMAX\020\0032\344\r\n\nCfgService\0228\n\013setMet"
-  "adata\022\023.rp4.SetMetadataReq\032\024.rp4.SetMeta"
-  "dataResp\022<\n\017initParserLevel\022\023.rp4.Parser"
-  "LevelReq\032\024.rp4.ParserLevelResp\022A\n\016modPar"
-  "serEntry\022\026.rp4.ModParserEntryReq\032\027.rp4.M"
-  "odParserEntryResp\0228\n\013clearParser\022\023.rp4.C"
-  "learParserReq\032\024.rp4.ClearParserResp\022J\n\021i"
-  "nsertRelationExp\022\031.rp4.InsertRelationExp"
-  "Req\032\032.rp4.InsertRelationExpResp\022G\n\020clear"
-  "RelationExp\022\030.rp4.ClearRelationExpReq\032\031."
-  "rp4.ClearRelationExpResp\0228\n\013clearResMap\022"
-  "\023.rp4.ClearResMapReq\032\024.rp4.ClearResMapRe"
-  "sp\0222\n\tmodResMap\022\021.rp4.ModResMapReq\032\022.rp4"
-  ".ModResMapResp\022P\n\023setDefaultGateEntry\022\033."
-  "rp4.SetDefaultGateEntryReq\032\034.rp4.SetDefa"
-  "ultGateEntryResp\0225\n\nsetNoTable\022\022.rp4.Set"
-  "NoTableReq\032\023.rp4.SetNoTableResp\022>\n\rsetAc"
-  "tionProc\022\025.rp4.SetActionProcReq\032\026.rp4.Se"
-  "tActionProcResp\022;\n\014setMemConfig\022\024.rp4.Se"
-  "tMemConfigReq\032\025.rp4.SetMemConfigResp\022;\n\014"
-  "setFieldInfo\022\024.rp4.SetFieldInfoReq\032\025.rp4"
-  ".SetFieldInfoResp\022A\n\016clearOldConfig\022\026.rp"
-  "4.ClearOldConfigReq\032\027.rp4.ClearOldConfig"
-  "Resp\022;\n\014setMissActId\022\024.rp4.SetMissActIdR"
-  "eq\032\025.rp4.SetMissActIdResp\022D\n\017insertSramE"
-  "ntry\022\027.rp4.InsertSramEntryReq\032\030.rp4.Inse"
-  "rtSramEntryResp\022D\n\017insertTcamEntry\022\027.rp4"
-  ".InsertTcamEntryReq\032\030.rp4.InsertTcamEntr"
-  "yResp\022;\n\014insertAction\022\024.rp4.InsertAction"
-  "Req\032\025.rp4.InsertActionResp\0228\n\013clearActio"
-  "n\022\023.rp4.ClearActionReq\032\024.rp4.ClearAction"
-  "Resp\0222\n\tdelAction\022\021.rp4.DelActionReq\032\022.r"
-  "p4.DelActionResp\022G\n\020loadSigmoidTable\022\030.r"
-  "p4.LoadSigmoidTableReq\032\031.rp4.LoadSigmoid"
-  "TableResp\022J\n\021clearSigmoidTable\022\031.rp4.Cle"
-  "arSigmoidTableReq\032\032.rp4.ClearSigmoidTabl"
-  "eResp\022;\n\014loadExpTable\022\024.rp4.LoadExpTable"
-  "Req\032\025.rp4.LoadExpTableResp\022>\n\rclearExpTa"
-  "ble\022\025.rp4.ClearExpTableReq\032\026.rp4.ClearEx"
-  "pTableResp\022e\n\032loadNeuronPrimitiveContext"
-  "\022\".rp4.LoadNeuronPrimitiveContextReq\032#.r"
-  "p4.LoadNeuronPrimitiveContextResp\022k\n\034cle"
-  "arNeuronPrimitiveContexts\022$.rp4.ClearNeu"
-  "ronPrimitiveContextsReq\032%.rp4.ClearNeuro"
-  "nPrimitiveContextsRespb\006proto3"
+  "ases\030\n \003(\022\022+\n\nactivation\030\013 \001(\0162\027.rp4.Act"
+  "ivationFunction\022\031\n\021powerOfTwoWeights\030\014 \001"
+  "(\010\022\033\n\023inputScaleExponents\030\r \003(\021\022 \n\030accum"
+  "ulatorScaleExponent\030\016 \001(\021\022\033\n\023accumulator"
+  "Bitwidth\030\017 \001(\r\022\033\n\023outputScaleExponent\030\020 "
+  "\001(\021\022\033\n\023nearestEvenRounding\030\021 \001(\010\022\034\n\024satu"
+  "ratingArithmetic\030\022 \001(\010\0223\n\016classification"
+  "\030\023 \001(\0162\033.rp4.ClassificationFunction\"M\n\035L"
+  "oadNeuronPrimitiveContextReq\022,\n\007context\030"
+  "\001 \001(\0132\033.rp4.NeuronPrimitiveContext\"7\n\036Lo"
+  "adNeuronPrimitiveContextResp\022\025\n\003res\030\001 \001("
+  "\0162\010.rp4.Res\"!\n\037ClearNeuronPrimitiveConte"
+  "xtsReq\"9\n ClearNeuronPrimitiveContextsRe"
+  "sp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\"(\n\024RunQuantize"
+  "dModelReq\022\020\n\010features\030\001 \003(\021\"Q\n\025RunQuanti"
+  "zedModelResp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\022\022\n\np"
+  "rediction\030\002 \001(\r\022\r\n\005error\030\003 \001(\t*\027\n\003Res\022\006\n"
+  "\002OK\020\000\022\010\n\004FAIL\020\001*1\n\tFieldType\022\006\n\002FD\020\000\022\t\n\005"
+  "VALID\020\001\022\007\n\003HIT\020\002\022\010\n\004MISS\020\003*M\n\rParameterT"
+  "ype\022\014\n\010CONSTANT\020\000\022\n\n\006HEADER\020\001\022\t\n\005FIELD\020\002"
+  "\022\t\n\005PARAM\020\003\022\014\n\010OPERATOR\020\004*A\n\014RelationCod"
+  "e\022\006\n\002GT\020\000\022\007\n\003GTE\020\001\022\006\n\002LT\020\002\022\007\n\003LTE\020\003\022\006\n\002E"
+  "Q\020\004\022\007\n\003NEQ\020\005*%\n\rGateEntryType\022\t\n\005TABLE\020\000"
+  "\022\t\n\005STAGE\020\001*,\n\tMatchType\022\t\n\005EXACT\020\000\022\013\n\007T"
+  "ERNARY\020\001\022\007\n\003LPM\020\002*\330\001\n\006OpCode\022\007\n\003ADD\020\000\022\007\n"
+  "\003SUB\020\001\022\r\n\tSET_FIELD\020\002\022\016\n\nCOPY_FIELD\020\003\022\016\n"
+  "\nSHIFT_LEFT\020\004\022\017\n\013SHIFT_RIGHT\020\005\022\013\n\007BIT_AN"
+  "D\020\006\022\n\n\006BIT_OR\020\007\022\013\n\007BIT_XOR\020\010\022\013\n\007BIT_NEG\020"
+  "\t\022\007\n\003MUL\020\n\022\007\n\003DIV\020\013\022\024\n\020NEURON_PRIMITIVE\020"
+  "\014\022\022\n\016SIGMOID_LOOKUP\020\r\022\r\n\tSUM_BLOCK\020\016*R\n\022"
+  "ActivationFunction\022\014\n\010ACT_NONE\020\000\022\014\n\010ACT_"
+  "RELU\020\001\022\017\n\013ACT_SIGMOID\020\002\022\017\n\013ACT_SOFTMAX\020\003"
+  "*a\n\026ClassificationFunction\022\016\n\nCLASS_NONE"
+  "\020\000\022\032\n\026CLASS_BINARY_THRESHOLD\020\001\022\033\n\027CLASS_"
+  "MULTICLASS_ARGMAX\020\0022\260\016\n\nCfgService\0228\n\013se"
+  "tMetadata\022\023.rp4.SetMetadataReq\032\024.rp4.Set"
+  "MetadataResp\022<\n\017initParserLevel\022\023.rp4.Pa"
+  "rserLevelReq\032\024.rp4.ParserLevelResp\022A\n\016mo"
+  "dParserEntry\022\026.rp4.ModParserEntryReq\032\027.r"
+  "p4.ModParserEntryResp\0228\n\013clearParser\022\023.r"
+  "p4.ClearParserReq\032\024.rp4.ClearParserResp\022"
+  "J\n\021insertRelationExp\022\031.rp4.InsertRelatio"
+  "nExpReq\032\032.rp4.InsertRelationExpResp\022G\n\020c"
+  "learRelationExp\022\030.rp4.ClearRelationExpRe"
+  "q\032\031.rp4.ClearRelationExpResp\0228\n\013clearRes"
+  "Map\022\023.rp4.ClearResMapReq\032\024.rp4.ClearResM"
+  "apResp\0222\n\tmodResMap\022\021.rp4.ModResMapReq\032\022"
+  ".rp4.ModResMapResp\022P\n\023setDefaultGateEntr"
+  "y\022\033.rp4.SetDefaultGateEntryReq\032\034.rp4.Set"
+  "DefaultGateEntryResp\0225\n\nsetNoTable\022\022.rp4"
+  ".SetNoTableReq\032\023.rp4.SetNoTableResp\022>\n\rs"
+  "etActionProc\022\025.rp4.SetActionProcReq\032\026.rp"
+  "4.SetActionProcResp\022;\n\014setMemConfig\022\024.rp"
+  "4.SetMemConfigReq\032\025.rp4.SetMemConfigResp"
+  "\022;\n\014setFieldInfo\022\024.rp4.SetFieldInfoReq\032\025"
+  ".rp4.SetFieldInfoResp\022A\n\016clearOldConfig\022"
+  "\026.rp4.ClearOldConfigReq\032\027.rp4.ClearOldCo"
+  "nfigResp\022;\n\014setMissActId\022\024.rp4.SetMissAc"
+  "tIdReq\032\025.rp4.SetMissActIdResp\022D\n\017insertS"
+  "ramEntry\022\027.rp4.InsertSramEntryReq\032\030.rp4."
+  "InsertSramEntryResp\022D\n\017insertTcamEntry\022\027"
+  ".rp4.InsertTcamEntryReq\032\030.rp4.InsertTcam"
+  "EntryResp\022;\n\014insertAction\022\024.rp4.InsertAc"
+  "tionReq\032\025.rp4.InsertActionResp\0228\n\013clearA"
+  "ction\022\023.rp4.ClearActionReq\032\024.rp4.ClearAc"
+  "tionResp\0222\n\tdelAction\022\021.rp4.DelActionReq"
+  "\032\022.rp4.DelActionResp\022G\n\020loadSigmoidTable"
+  "\022\030.rp4.LoadSigmoidTableReq\032\031.rp4.LoadSig"
+  "moidTableResp\022J\n\021clearSigmoidTable\022\031.rp4"
+  ".ClearSigmoidTableReq\032\032.rp4.ClearSigmoid"
+  "TableResp\022;\n\014loadExpTable\022\024.rp4.LoadExpT"
+  "ableReq\032\025.rp4.LoadExpTableResp\022>\n\rclearE"
+  "xpTable\022\025.rp4.ClearExpTableReq\032\026.rp4.Cle"
+  "arExpTableResp\022e\n\032loadNeuronPrimitiveCon"
+  "text\022\".rp4.LoadNeuronPrimitiveContextReq"
+  "\032#.rp4.LoadNeuronPrimitiveContextResp\022k\n"
+  "\034clearNeuronPrimitiveContexts\022$.rp4.Clea"
+  "rNeuronPrimitiveContextsReq\032%.rp4.ClearN"
+  "euronPrimitiveContextsResp\022J\n\021runQuantiz"
+  "edModel\022\031.rp4.RunQuantizedModelReq\032\032.rp4"
+  ".RunQuantizedModelRespb\006proto3"
   ;
 static ::PROTOBUF_NAMESPACE_ID::internal::once_flag descriptor_table_controller_5fto_5fdataplane_2eproto_once;
 const ::PROTOBUF_NAMESPACE_ID::internal::DescriptorTable descriptor_table_controller_5fto_5fdataplane_2eproto = {
-  false, false, 7150, descriptor_table_protodef_controller_5fto_5fdataplane_2eproto, "controller_to_dataplane.proto", 
-  &descriptor_table_controller_5fto_5fdataplane_2eproto_once, nullptr, 0, 67,
+  false, false, 7710, descriptor_table_protodef_controller_5fto_5fdataplane_2eproto, "controller_to_dataplane.proto",
+  &descriptor_table_controller_5fto_5fdataplane_2eproto_once, nullptr, 0, 69,
   schemas, file_default_instances, TableStruct_controller_5fto_5fdataplane_2eproto::offsets,
   file_level_metadata_controller_5fto_5fdataplane_2eproto, file_level_enum_descriptors_controller_5fto_5fdataplane_2eproto, file_level_service_descriptors_controller_5fto_5fdataplane_2eproto,
 };
@@ -1963,6 +2043,21 @@ bool ActivationFunction_IsValid(int value) {
     case 1:
     case 2:
     case 3:
+      return true;
+    default:
+      return false;
+  }
+}
+
+const ::PROTOBUF_NAMESPACE_ID::EnumDescriptor* ClassificationFunction_descriptor() {
+  ::PROTOBUF_NAMESPACE_ID::internal::AssignDescriptors(&descriptor_table_controller_5fto_5fdataplane_2eproto);
+  return file_level_enum_descriptors_controller_5fto_5fdataplane_2eproto[8];
+}
+bool ClassificationFunction_IsValid(int value) {
+  switch (value) {
+    case 0:
+    case 1:
+    case 2:
       return true;
     default:
       return false;
@@ -4381,7 +4476,7 @@ Data::Data(const Data& from)
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   val_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_val().empty()) {
-    val_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_val(), 
+    val_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_val(),
       GetArenaForAllocation());
   }
   len_ = from.len_;
@@ -8505,12 +8600,12 @@ SetMemConfigReq::SetMemConfigReq(const SetMemConfigReq& from)
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   keyconfig_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_keyconfig().empty()) {
-    keyconfig_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_keyconfig(), 
+    keyconfig_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_keyconfig(),
       GetArenaForAllocation());
   }
   valueconfig_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_valueconfig().empty()) {
-    valueconfig_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_valueconfig(), 
+    valueconfig_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_valueconfig(),
       GetArenaForAllocation());
   }
   ::memcpy(&procid_, &from.procid_,
@@ -9515,12 +9610,12 @@ InsertSramEntryReq::InsertSramEntryReq(const InsertSramEntryReq& from)
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   key_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_key().empty()) {
-    key_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_key(), 
+    key_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_key(),
       GetArenaForAllocation());
   }
   value_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_value().empty()) {
-    value_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_value(), 
+    value_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_value(),
       GetArenaForAllocation());
   }
   ::memcpy(&procid_, &from.procid_,
@@ -10030,17 +10125,17 @@ InsertTcamEntryReq::InsertTcamEntryReq(const InsertTcamEntryReq& from)
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   key_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_key().empty()) {
-    key_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_key(), 
+    key_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_key(),
       GetArenaForAllocation());
   }
   mask_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_mask().empty()) {
-    mask_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_mask(), 
+    mask_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_mask(),
       GetArenaForAllocation());
   }
   value_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
   if (!from._internal_value().empty()) {
-    value_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_value(), 
+    value_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_value(),
       GetArenaForAllocation());
   }
   ::memcpy(&procid_, &from.procid_,
@@ -15488,7 +15583,8 @@ NeuronPrimitiveContext::NeuronPrimitiveContext(::PROTOBUF_NAMESPACE_ID::Arena* a
                          bool is_message_owned)
   : ::PROTOBUF_NAMESPACE_ID::Message(arena, is_message_owned),
   weights_(arena),
-  biases_(arena) {
+  biases_(arena),
+  inputscaleexponents_(arena) {
   SharedCtor();
   if (!is_message_owned) {
     RegisterArenaDtor(arena);
@@ -15498,19 +15594,20 @@ NeuronPrimitiveContext::NeuronPrimitiveContext(::PROTOBUF_NAMESPACE_ID::Arena* a
 NeuronPrimitiveContext::NeuronPrimitiveContext(const NeuronPrimitiveContext& from)
   : ::PROTOBUF_NAMESPACE_ID::Message(),
       weights_(from.weights_),
-      biases_(from.biases_) {
+      biases_(from.biases_),
+      inputscaleexponents_(from.inputscaleexponents_) {
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   ::memcpy(&contextid_, &from.contextid_,
-    static_cast<size_t>(reinterpret_cast<char*>(&activation_) -
-    reinterpret_cast<char*>(&contextid_)) + sizeof(activation_));
+    static_cast<size_t>(reinterpret_cast<char*>(&classification_) -
+    reinterpret_cast<char*>(&contextid_)) + sizeof(classification_));
   // @@protoc_insertion_point(copy_constructor:rp4.NeuronPrimitiveContext)
 }
 
 void NeuronPrimitiveContext::SharedCtor() {
 ::memset(reinterpret_cast<char*>(this) + static_cast<size_t>(
     reinterpret_cast<char*>(&contextid_) - reinterpret_cast<char*>(this)),
-    0, static_cast<size_t>(reinterpret_cast<char*>(&activation_) -
-    reinterpret_cast<char*>(&contextid_)) + sizeof(activation_));
+    0, static_cast<size_t>(reinterpret_cast<char*>(&classification_) -
+    reinterpret_cast<char*>(&contextid_)) + sizeof(classification_));
 }
 
 NeuronPrimitiveContext::~NeuronPrimitiveContext() {
@@ -15542,9 +15639,10 @@ void NeuronPrimitiveContext::Clear() {
 
   weights_.Clear();
   biases_.Clear();
+  inputscaleexponents_.Clear();
   ::memset(&contextid_, 0, static_cast<size_t>(
-      reinterpret_cast<char*>(&activation_) -
-      reinterpret_cast<char*>(&contextid_)) + sizeof(activation_));
+      reinterpret_cast<char*>(&classification_) -
+      reinterpret_cast<char*>(&contextid_)) + sizeof(classification_));
   _internal_metadata_.Clear<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
 }
 
@@ -15629,13 +15727,13 @@ const char* NeuronPrimitiveContext::_InternalParse(const char* ptr, ::PROTOBUF_N
         } else
           goto handle_unusual;
         continue;
-      // repeated sint32 biases = 10;
+      // repeated sint64 biases = 10;
       case 10:
         if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 82)) {
-          ptr = ::PROTOBUF_NAMESPACE_ID::internal::PackedSInt32Parser(_internal_mutable_biases(), ptr, ctx);
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::PackedSInt64Parser(_internal_mutable_biases(), ptr, ctx);
           CHK_(ptr);
         } else if (static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 80) {
-          _internal_add_biases(::PROTOBUF_NAMESPACE_ID::internal::ReadVarintZigZag32(&ptr));
+          _internal_add_biases(::PROTOBUF_NAMESPACE_ID::internal::ReadVarintZigZag64(&ptr));
           CHK_(ptr);
         } else
           goto handle_unusual;
@@ -15646,6 +15744,74 @@ const char* NeuronPrimitiveContext::_InternalParse(const char* ptr, ::PROTOBUF_N
           ::PROTOBUF_NAMESPACE_ID::uint64 val = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint64(&ptr);
           CHK_(ptr);
           _internal_set_activation(static_cast<::rp4::ActivationFunction>(val));
+        } else
+          goto handle_unusual;
+        continue;
+      // bool powerOfTwoWeights = 12;
+      case 12:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 96)) {
+          poweroftwoweights_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint64(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // repeated sint32 inputScaleExponents = 13;
+      case 13:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 106)) {
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::PackedSInt32Parser(_internal_mutable_inputscaleexponents(), ptr, ctx);
+          CHK_(ptr);
+        } else if (static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 104) {
+          _internal_add_inputscaleexponents(::PROTOBUF_NAMESPACE_ID::internal::ReadVarintZigZag32(&ptr));
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // sint32 accumulatorScaleExponent = 14;
+      case 14:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 112)) {
+          accumulatorscaleexponent_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarintZigZag32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 accumulatorBitwidth = 15;
+      case 15:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 120)) {
+          accumulatorbitwidth_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // sint32 outputScaleExponent = 16;
+      case 16:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 128)) {
+          outputscaleexponent_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarintZigZag32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // bool nearestEvenRounding = 17;
+      case 17:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 136)) {
+          nearestevenrounding_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint64(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // bool saturatingArithmetic = 18;
+      case 18:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 144)) {
+          saturatingarithmetic_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint64(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // .rp4.ClassificationFunction classification = 19;
+      case 19:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 152)) {
+          ::PROTOBUF_NAMESPACE_ID::uint64 val = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint64(&ptr);
+          CHK_(ptr);
+          _internal_set_classification(static_cast<::rp4::ClassificationFunction>(val));
         } else
           goto handle_unusual;
         continue;
@@ -15735,11 +15901,11 @@ failure:
     }
   }
 
-  // repeated sint32 biases = 10;
+  // repeated sint64 biases = 10;
   {
     int byte_size = _biases_cached_byte_size_.load(std::memory_order_relaxed);
     if (byte_size > 0) {
-      target = stream->WriteSInt32Packed(
+      target = stream->WriteSInt64Packed(
           10, _internal_biases(), byte_size, target);
     }
   }
@@ -15749,6 +15915,58 @@ failure:
     target = stream->EnsureSpace(target);
     target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteEnumToArray(
       11, this->_internal_activation(), target);
+  }
+
+  // bool powerOfTwoWeights = 12;
+  if (this->_internal_poweroftwoweights() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteBoolToArray(12, this->_internal_poweroftwoweights(), target);
+  }
+
+  // repeated sint32 inputScaleExponents = 13;
+  {
+    int byte_size = _inputscaleexponents_cached_byte_size_.load(std::memory_order_relaxed);
+    if (byte_size > 0) {
+      target = stream->WriteSInt32Packed(
+          13, _internal_inputscaleexponents(), byte_size, target);
+    }
+  }
+
+  // sint32 accumulatorScaleExponent = 14;
+  if (this->_internal_accumulatorscaleexponent() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteSInt32ToArray(14, this->_internal_accumulatorscaleexponent(), target);
+  }
+
+  // uint32 accumulatorBitwidth = 15;
+  if (this->_internal_accumulatorbitwidth() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(15, this->_internal_accumulatorbitwidth(), target);
+  }
+
+  // sint32 outputScaleExponent = 16;
+  if (this->_internal_outputscaleexponent() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteSInt32ToArray(16, this->_internal_outputscaleexponent(), target);
+  }
+
+  // bool nearestEvenRounding = 17;
+  if (this->_internal_nearestevenrounding() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteBoolToArray(17, this->_internal_nearestevenrounding(), target);
+  }
+
+  // bool saturatingArithmetic = 18;
+  if (this->_internal_saturatingarithmetic() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteBoolToArray(18, this->_internal_saturatingarithmetic(), target);
+  }
+
+  // .rp4.ClassificationFunction classification = 19;
+  if (this->_internal_classification() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteEnumToArray(
+      19, this->_internal_classification(), target);
   }
 
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
@@ -15782,10 +16000,10 @@ size_t NeuronPrimitiveContext::ByteSizeLong() const {
     total_size += data_size;
   }
 
-  // repeated sint32 biases = 10;
+  // repeated sint64 biases = 10;
   {
     size_t data_size = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
-      SInt32Size(this->biases_);
+      SInt64Size(this->biases_);
     if (data_size > 0) {
       total_size += 1 +
         ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::Int32Size(
@@ -15793,6 +16011,21 @@ size_t NeuronPrimitiveContext::ByteSizeLong() const {
     }
     int cached_size = ::PROTOBUF_NAMESPACE_ID::internal::ToCachedSize(data_size);
     _biases_cached_byte_size_.store(cached_size,
+                                    std::memory_order_relaxed);
+    total_size += data_size;
+  }
+
+  // repeated sint32 inputScaleExponents = 13;
+  {
+    size_t data_size = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
+      SInt32Size(this->inputscaleexponents_);
+    if (data_size > 0) {
+      total_size += 1 +
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::Int32Size(
+            static_cast<::PROTOBUF_NAMESPACE_ID::int32>(data_size));
+    }
+    int cached_size = ::PROTOBUF_NAMESPACE_ID::internal::ToCachedSize(data_size);
+    _inputscaleexponents_cached_byte_size_.store(cached_size,
                                     std::memory_order_relaxed);
     total_size += data_size;
   }
@@ -15827,6 +16060,12 @@ size_t NeuronPrimitiveContext::ByteSizeLong() const {
     total_size += ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32SizePlusOne(this->_internal_outputshift());
   }
 
+  // .rp4.ActivationFunction activation = 11;
+  if (this->_internal_activation() != 0) {
+    total_size += 1 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::EnumSize(this->_internal_activation());
+  }
+
   // bool inputsAreSigned = 7;
   if (this->_internal_inputsaresigned() != 0) {
     total_size += 1 + 1;
@@ -15837,10 +16076,42 @@ size_t NeuronPrimitiveContext::ByteSizeLong() const {
     total_size += 1 + 1;
   }
 
-  // .rp4.ActivationFunction activation = 11;
-  if (this->_internal_activation() != 0) {
-    total_size += 1 +
-      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::EnumSize(this->_internal_activation());
+  // bool powerOfTwoWeights = 12;
+  if (this->_internal_poweroftwoweights() != 0) {
+    total_size += 1 + 1;
+  }
+
+  // bool nearestEvenRounding = 17;
+  if (this->_internal_nearestevenrounding() != 0) {
+    total_size += 2 + 1;
+  }
+
+  // sint32 accumulatorScaleExponent = 14;
+  if (this->_internal_accumulatorscaleexponent() != 0) {
+    total_size += ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::SInt32SizePlusOne(this->_internal_accumulatorscaleexponent());
+  }
+
+  // uint32 accumulatorBitwidth = 15;
+  if (this->_internal_accumulatorbitwidth() != 0) {
+    total_size += ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32SizePlusOne(this->_internal_accumulatorbitwidth());
+  }
+
+  // sint32 outputScaleExponent = 16;
+  if (this->_internal_outputscaleexponent() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::SInt32Size(
+        this->_internal_outputscaleexponent());
+  }
+
+  // bool saturatingArithmetic = 18;
+  if (this->_internal_saturatingarithmetic() != 0) {
+    total_size += 2 + 1;
+  }
+
+  // .rp4.ClassificationFunction classification = 19;
+  if (this->_internal_classification() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::EnumSize(this->_internal_classification());
   }
 
   return MaybeComputeUnknownFieldsSize(total_size, &_cached_size_);
@@ -15867,6 +16138,7 @@ void NeuronPrimitiveContext::MergeFrom(const NeuronPrimitiveContext& from) {
 
   weights_.MergeFrom(from.weights_);
   biases_.MergeFrom(from.biases_);
+  inputscaleexponents_.MergeFrom(from.inputscaleexponents_);
   if (from._internal_contextid() != 0) {
     _internal_set_contextid(from._internal_contextid());
   }
@@ -15885,14 +16157,35 @@ void NeuronPrimitiveContext::MergeFrom(const NeuronPrimitiveContext& from) {
   if (from._internal_outputshift() != 0) {
     _internal_set_outputshift(from._internal_outputshift());
   }
+  if (from._internal_activation() != 0) {
+    _internal_set_activation(from._internal_activation());
+  }
   if (from._internal_inputsaresigned() != 0) {
     _internal_set_inputsaresigned(from._internal_inputsaresigned());
   }
   if (from._internal_weightsaresigned() != 0) {
     _internal_set_weightsaresigned(from._internal_weightsaresigned());
   }
-  if (from._internal_activation() != 0) {
-    _internal_set_activation(from._internal_activation());
+  if (from._internal_poweroftwoweights() != 0) {
+    _internal_set_poweroftwoweights(from._internal_poweroftwoweights());
+  }
+  if (from._internal_nearestevenrounding() != 0) {
+    _internal_set_nearestevenrounding(from._internal_nearestevenrounding());
+  }
+  if (from._internal_accumulatorscaleexponent() != 0) {
+    _internal_set_accumulatorscaleexponent(from._internal_accumulatorscaleexponent());
+  }
+  if (from._internal_accumulatorbitwidth() != 0) {
+    _internal_set_accumulatorbitwidth(from._internal_accumulatorbitwidth());
+  }
+  if (from._internal_outputscaleexponent() != 0) {
+    _internal_set_outputscaleexponent(from._internal_outputscaleexponent());
+  }
+  if (from._internal_saturatingarithmetic() != 0) {
+    _internal_set_saturatingarithmetic(from._internal_saturatingarithmetic());
+  }
+  if (from._internal_classification() != 0) {
+    _internal_set_classification(from._internal_classification());
   }
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
 }
@@ -15913,9 +16206,10 @@ void NeuronPrimitiveContext::InternalSwap(NeuronPrimitiveContext* other) {
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   weights_.InternalSwap(&other->weights_);
   biases_.InternalSwap(&other->biases_);
+  inputscaleexponents_.InternalSwap(&other->inputscaleexponents_);
   ::PROTOBUF_NAMESPACE_ID::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(NeuronPrimitiveContext, activation_)
-      + sizeof(NeuronPrimitiveContext::activation_)
+      PROTOBUF_FIELD_OFFSET(NeuronPrimitiveContext, classification_)
+      + sizeof(NeuronPrimitiveContext::classification_)
       - PROTOBUF_FIELD_OFFSET(NeuronPrimitiveContext, contextid_)>(
           reinterpret_cast<char*>(&contextid_),
           reinterpret_cast<char*>(&other->contextid_));
@@ -16523,6 +16817,458 @@ void ClearNeuronPrimitiveContextsResp::InternalSwap(ClearNeuronPrimitiveContexts
       file_level_metadata_controller_5fto_5fdataplane_2eproto[66]);
 }
 
+// ===================================================================
+
+class RunQuantizedModelReq::_Internal {
+ public:
+};
+
+RunQuantizedModelReq::RunQuantizedModelReq(::PROTOBUF_NAMESPACE_ID::Arena* arena,
+                         bool is_message_owned)
+  : ::PROTOBUF_NAMESPACE_ID::Message(arena, is_message_owned),
+  features_(arena) {
+  SharedCtor();
+  if (!is_message_owned) {
+    RegisterArenaDtor(arena);
+  }
+  // @@protoc_insertion_point(arena_constructor:rp4.RunQuantizedModelReq)
+}
+RunQuantizedModelReq::RunQuantizedModelReq(const RunQuantizedModelReq& from)
+  : ::PROTOBUF_NAMESPACE_ID::Message(),
+      features_(from.features_) {
+  _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
+  // @@protoc_insertion_point(copy_constructor:rp4.RunQuantizedModelReq)
+}
+
+void RunQuantizedModelReq::SharedCtor() {
+}
+
+RunQuantizedModelReq::~RunQuantizedModelReq() {
+  // @@protoc_insertion_point(destructor:rp4.RunQuantizedModelReq)
+  if (GetArenaForAllocation() != nullptr) return;
+  SharedDtor();
+  _internal_metadata_.Delete<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
+}
+
+inline void RunQuantizedModelReq::SharedDtor() {
+  GOOGLE_DCHECK(GetArenaForAllocation() == nullptr);
+}
+
+void RunQuantizedModelReq::ArenaDtor(void* object) {
+  RunQuantizedModelReq* _this = reinterpret_cast< RunQuantizedModelReq* >(object);
+  (void)_this;
+}
+void RunQuantizedModelReq::RegisterArenaDtor(::PROTOBUF_NAMESPACE_ID::Arena*) {
+}
+void RunQuantizedModelReq::SetCachedSize(int size) const {
+  _cached_size_.Set(size);
+}
+
+void RunQuantizedModelReq::Clear() {
+// @@protoc_insertion_point(message_clear_start:rp4.RunQuantizedModelReq)
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  features_.Clear();
+  _internal_metadata_.Clear<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
+}
+
+const char* RunQuantizedModelReq::_InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) {
+#define CHK_(x) if (PROTOBUF_PREDICT_FALSE(!(x))) goto failure
+  while (!ctx->Done(&ptr)) {
+    ::PROTOBUF_NAMESPACE_ID::uint32 tag;
+    ptr = ::PROTOBUF_NAMESPACE_ID::internal::ReadTag(ptr, &tag);
+    switch (tag >> 3) {
+      // repeated sint32 features = 1;
+      case 1:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 10)) {
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::PackedSInt32Parser(_internal_mutable_features(), ptr, ctx);
+          CHK_(ptr);
+        } else if (static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 8) {
+          _internal_add_features(::PROTOBUF_NAMESPACE_ID::internal::ReadVarintZigZag32(&ptr));
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      default:
+        goto handle_unusual;
+    }  // switch
+  handle_unusual:
+    if ((tag == 0) || ((tag & 7) == 4)) {
+      CHK_(ptr);
+      ctx->SetLastTag(tag);
+      goto message_done;
+    }
+    ptr = UnknownFieldParse(
+        tag,
+        _internal_metadata_.mutable_unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(),
+        ptr, ctx);
+    CHK_(ptr != nullptr);
+  }  // while
+message_done:
+  return ptr;
+failure:
+  ptr = nullptr;
+  goto message_done;
+#undef CHK_
+}
+
+::PROTOBUF_NAMESPACE_ID::uint8* RunQuantizedModelReq::_InternalSerialize(
+    ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const {
+  // @@protoc_insertion_point(serialize_to_array_start:rp4.RunQuantizedModelReq)
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  (void) cached_has_bits;
+
+  // repeated sint32 features = 1;
+  {
+    int byte_size = _features_cached_byte_size_.load(std::memory_order_relaxed);
+    if (byte_size > 0) {
+      target = stream->WriteSInt32Packed(
+          1, _internal_features(), byte_size, target);
+    }
+  }
+
+  if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormat::InternalSerializeUnknownFieldsToArray(
+        _internal_metadata_.unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(::PROTOBUF_NAMESPACE_ID::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:rp4.RunQuantizedModelReq)
+  return target;
+}
+
+size_t RunQuantizedModelReq::ByteSizeLong() const {
+// @@protoc_insertion_point(message_byte_size_start:rp4.RunQuantizedModelReq)
+  size_t total_size = 0;
+
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  // repeated sint32 features = 1;
+  {
+    size_t data_size = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::
+      SInt32Size(this->features_);
+    if (data_size > 0) {
+      total_size += 1 +
+        ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::Int32Size(
+            static_cast<::PROTOBUF_NAMESPACE_ID::int32>(data_size));
+    }
+    int cached_size = ::PROTOBUF_NAMESPACE_ID::internal::ToCachedSize(data_size);
+    _features_cached_byte_size_.store(cached_size,
+                                    std::memory_order_relaxed);
+    total_size += data_size;
+  }
+
+  return MaybeComputeUnknownFieldsSize(total_size, &_cached_size_);
+}
+
+const ::PROTOBUF_NAMESPACE_ID::Message::ClassData RunQuantizedModelReq::_class_data_ = {
+    ::PROTOBUF_NAMESPACE_ID::Message::CopyWithSizeCheck,
+    RunQuantizedModelReq::MergeImpl
+};
+const ::PROTOBUF_NAMESPACE_ID::Message::ClassData*RunQuantizedModelReq::GetClassData() const { return &_class_data_; }
+
+void RunQuantizedModelReq::MergeImpl(::PROTOBUF_NAMESPACE_ID::Message* to,
+                      const ::PROTOBUF_NAMESPACE_ID::Message& from) {
+  static_cast<RunQuantizedModelReq *>(to)->MergeFrom(
+      static_cast<const RunQuantizedModelReq &>(from));
+}
+
+
+void RunQuantizedModelReq::MergeFrom(const RunQuantizedModelReq& from) {
+// @@protoc_insertion_point(class_specific_merge_from_start:rp4.RunQuantizedModelReq)
+  GOOGLE_DCHECK_NE(&from, this);
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  (void) cached_has_bits;
+
+  features_.MergeFrom(from.features_);
+  _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
+}
+
+void RunQuantizedModelReq::CopyFrom(const RunQuantizedModelReq& from) {
+// @@protoc_insertion_point(class_specific_copy_from_start:rp4.RunQuantizedModelReq)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+bool RunQuantizedModelReq::IsInitialized() const {
+  return true;
+}
+
+void RunQuantizedModelReq::InternalSwap(RunQuantizedModelReq* other) {
+  using std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  features_.InternalSwap(&other->features_);
+}
+
+::PROTOBUF_NAMESPACE_ID::Metadata RunQuantizedModelReq::GetMetadata() const {
+  return ::PROTOBUF_NAMESPACE_ID::internal::AssignDescriptors(
+      &descriptor_table_controller_5fto_5fdataplane_2eproto_getter, &descriptor_table_controller_5fto_5fdataplane_2eproto_once,
+      file_level_metadata_controller_5fto_5fdataplane_2eproto[67]);
+}
+
+// ===================================================================
+
+class RunQuantizedModelResp::_Internal {
+ public:
+};
+
+RunQuantizedModelResp::RunQuantizedModelResp(::PROTOBUF_NAMESPACE_ID::Arena* arena,
+                         bool is_message_owned)
+  : ::PROTOBUF_NAMESPACE_ID::Message(arena, is_message_owned) {
+  SharedCtor();
+  if (!is_message_owned) {
+    RegisterArenaDtor(arena);
+  }
+  // @@protoc_insertion_point(arena_constructor:rp4.RunQuantizedModelResp)
+}
+RunQuantizedModelResp::RunQuantizedModelResp(const RunQuantizedModelResp& from)
+  : ::PROTOBUF_NAMESPACE_ID::Message() {
+  _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
+  error_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
+  if (!from._internal_error().empty()) {
+    error_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, from._internal_error(),
+      GetArenaForAllocation());
+  }
+  ::memcpy(&res_, &from.res_,
+    static_cast<size_t>(reinterpret_cast<char*>(&prediction_) -
+    reinterpret_cast<char*>(&res_)) + sizeof(prediction_));
+  // @@protoc_insertion_point(copy_constructor:rp4.RunQuantizedModelResp)
+}
+
+void RunQuantizedModelResp::SharedCtor() {
+error_.UnsafeSetDefault(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
+::memset(reinterpret_cast<char*>(this) + static_cast<size_t>(
+    reinterpret_cast<char*>(&res_) - reinterpret_cast<char*>(this)),
+    0, static_cast<size_t>(reinterpret_cast<char*>(&prediction_) -
+    reinterpret_cast<char*>(&res_)) + sizeof(prediction_));
+}
+
+RunQuantizedModelResp::~RunQuantizedModelResp() {
+  // @@protoc_insertion_point(destructor:rp4.RunQuantizedModelResp)
+  if (GetArenaForAllocation() != nullptr) return;
+  SharedDtor();
+  _internal_metadata_.Delete<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
+}
+
+inline void RunQuantizedModelResp::SharedDtor() {
+  GOOGLE_DCHECK(GetArenaForAllocation() == nullptr);
+  error_.DestroyNoArena(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited());
+}
+
+void RunQuantizedModelResp::ArenaDtor(void* object) {
+  RunQuantizedModelResp* _this = reinterpret_cast< RunQuantizedModelResp* >(object);
+  (void)_this;
+}
+void RunQuantizedModelResp::RegisterArenaDtor(::PROTOBUF_NAMESPACE_ID::Arena*) {
+}
+void RunQuantizedModelResp::SetCachedSize(int size) const {
+  _cached_size_.Set(size);
+}
+
+void RunQuantizedModelResp::Clear() {
+// @@protoc_insertion_point(message_clear_start:rp4.RunQuantizedModelResp)
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  error_.ClearToEmpty();
+  ::memset(&res_, 0, static_cast<size_t>(
+      reinterpret_cast<char*>(&prediction_) -
+      reinterpret_cast<char*>(&res_)) + sizeof(prediction_));
+  _internal_metadata_.Clear<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
+}
+
+const char* RunQuantizedModelResp::_InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) {
+#define CHK_(x) if (PROTOBUF_PREDICT_FALSE(!(x))) goto failure
+  while (!ctx->Done(&ptr)) {
+    ::PROTOBUF_NAMESPACE_ID::uint32 tag;
+    ptr = ::PROTOBUF_NAMESPACE_ID::internal::ReadTag(ptr, &tag);
+    switch (tag >> 3) {
+      // .rp4.Res res = 1;
+      case 1:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 8)) {
+          ::PROTOBUF_NAMESPACE_ID::uint64 val = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint64(&ptr);
+          CHK_(ptr);
+          _internal_set_res(static_cast<::rp4::Res>(val));
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 prediction = 2;
+      case 2:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 16)) {
+          prediction_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // string error = 3;
+      case 3:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 26)) {
+          auto str = _internal_mutable_error();
+          ptr = ::PROTOBUF_NAMESPACE_ID::internal::InlineGreedyStringParser(str, ptr, ctx);
+          CHK_(::PROTOBUF_NAMESPACE_ID::internal::VerifyUTF8(str, "rp4.RunQuantizedModelResp.error"));
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      default:
+        goto handle_unusual;
+    }  // switch
+  handle_unusual:
+    if ((tag == 0) || ((tag & 7) == 4)) {
+      CHK_(ptr);
+      ctx->SetLastTag(tag);
+      goto message_done;
+    }
+    ptr = UnknownFieldParse(
+        tag,
+        _internal_metadata_.mutable_unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(),
+        ptr, ctx);
+    CHK_(ptr != nullptr);
+  }  // while
+message_done:
+  return ptr;
+failure:
+  ptr = nullptr;
+  goto message_done;
+#undef CHK_
+}
+
+::PROTOBUF_NAMESPACE_ID::uint8* RunQuantizedModelResp::_InternalSerialize(
+    ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const {
+  // @@protoc_insertion_point(serialize_to_array_start:rp4.RunQuantizedModelResp)
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  (void) cached_has_bits;
+
+  // .rp4.Res res = 1;
+  if (this->_internal_res() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteEnumToArray(
+      1, this->_internal_res(), target);
+  }
+
+  // uint32 prediction = 2;
+  if (this->_internal_prediction() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(2, this->_internal_prediction(), target);
+  }
+
+  // string error = 3;
+  if (!this->_internal_error().empty()) {
+    ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::VerifyUtf8String(
+      this->_internal_error().data(), static_cast<int>(this->_internal_error().length()),
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::SERIALIZE,
+      "rp4.RunQuantizedModelResp.error");
+    target = stream->WriteStringMaybeAliased(
+        3, this->_internal_error(), target);
+  }
+
+  if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormat::InternalSerializeUnknownFieldsToArray(
+        _internal_metadata_.unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(::PROTOBUF_NAMESPACE_ID::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:rp4.RunQuantizedModelResp)
+  return target;
+}
+
+size_t RunQuantizedModelResp::ByteSizeLong() const {
+// @@protoc_insertion_point(message_byte_size_start:rp4.RunQuantizedModelResp)
+  size_t total_size = 0;
+
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  // string error = 3;
+  if (!this->_internal_error().empty()) {
+    total_size += 1 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::StringSize(
+        this->_internal_error());
+  }
+
+  // .rp4.Res res = 1;
+  if (this->_internal_res() != 0) {
+    total_size += 1 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::EnumSize(this->_internal_res());
+  }
+
+  // uint32 prediction = 2;
+  if (this->_internal_prediction() != 0) {
+    total_size += ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32SizePlusOne(this->_internal_prediction());
+  }
+
+  return MaybeComputeUnknownFieldsSize(total_size, &_cached_size_);
+}
+
+const ::PROTOBUF_NAMESPACE_ID::Message::ClassData RunQuantizedModelResp::_class_data_ = {
+    ::PROTOBUF_NAMESPACE_ID::Message::CopyWithSizeCheck,
+    RunQuantizedModelResp::MergeImpl
+};
+const ::PROTOBUF_NAMESPACE_ID::Message::ClassData*RunQuantizedModelResp::GetClassData() const { return &_class_data_; }
+
+void RunQuantizedModelResp::MergeImpl(::PROTOBUF_NAMESPACE_ID::Message* to,
+                      const ::PROTOBUF_NAMESPACE_ID::Message& from) {
+  static_cast<RunQuantizedModelResp *>(to)->MergeFrom(
+      static_cast<const RunQuantizedModelResp &>(from));
+}
+
+
+void RunQuantizedModelResp::MergeFrom(const RunQuantizedModelResp& from) {
+// @@protoc_insertion_point(class_specific_merge_from_start:rp4.RunQuantizedModelResp)
+  GOOGLE_DCHECK_NE(&from, this);
+  ::PROTOBUF_NAMESPACE_ID::uint32 cached_has_bits = 0;
+  (void) cached_has_bits;
+
+  if (!from._internal_error().empty()) {
+    _internal_set_error(from._internal_error());
+  }
+  if (from._internal_res() != 0) {
+    _internal_set_res(from._internal_res());
+  }
+  if (from._internal_prediction() != 0) {
+    _internal_set_prediction(from._internal_prediction());
+  }
+  _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
+}
+
+void RunQuantizedModelResp::CopyFrom(const RunQuantizedModelResp& from) {
+// @@protoc_insertion_point(class_specific_copy_from_start:rp4.RunQuantizedModelResp)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+bool RunQuantizedModelResp::IsInitialized() const {
+  return true;
+}
+
+void RunQuantizedModelResp::InternalSwap(RunQuantizedModelResp* other) {
+  using std::swap;
+  auto* lhs_arena = GetArenaForAllocation();
+  auto* rhs_arena = other->GetArenaForAllocation();
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::InternalSwap(
+      &::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(),
+      &error_, lhs_arena,
+      &other->error_, rhs_arena
+  );
+  ::PROTOBUF_NAMESPACE_ID::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(RunQuantizedModelResp, prediction_)
+      + sizeof(RunQuantizedModelResp::prediction_)
+      - PROTOBUF_FIELD_OFFSET(RunQuantizedModelResp, res_)>(
+          reinterpret_cast<char*>(&res_),
+          reinterpret_cast<char*>(&other->res_));
+}
+
+::PROTOBUF_NAMESPACE_ID::Metadata RunQuantizedModelResp::GetMetadata() const {
+  return ::PROTOBUF_NAMESPACE_ID::internal::AssignDescriptors(
+      &descriptor_table_controller_5fto_5fdataplane_2eproto_getter, &descriptor_table_controller_5fto_5fdataplane_2eproto_once,
+      file_level_metadata_controller_5fto_5fdataplane_2eproto[68]);
+}
+
 // @@protoc_insertion_point(namespace_scope)
 }  // namespace rp4
 PROTOBUF_NAMESPACE_OPEN
@@ -16726,6 +17472,12 @@ template<> PROTOBUF_NOINLINE ::rp4::ClearNeuronPrimitiveContextsReq* Arena::Crea
 }
 template<> PROTOBUF_NOINLINE ::rp4::ClearNeuronPrimitiveContextsResp* Arena::CreateMaybeMessage< ::rp4::ClearNeuronPrimitiveContextsResp >(Arena* arena) {
   return Arena::CreateMessageInternal< ::rp4::ClearNeuronPrimitiveContextsResp >(arena);
+}
+template<> PROTOBUF_NOINLINE ::rp4::RunQuantizedModelReq* Arena::CreateMaybeMessage< ::rp4::RunQuantizedModelReq >(Arena* arena) {
+  return Arena::CreateMessageInternal< ::rp4::RunQuantizedModelReq >(arena);
+}
+template<> PROTOBUF_NOINLINE ::rp4::RunQuantizedModelResp* Arena::CreateMaybeMessage< ::rp4::RunQuantizedModelResp >(Arena* arena) {
+  return Arena::CreateMessageInternal< ::rp4::RunQuantizedModelResp >(arena);
 }
 PROTOBUF_NAMESPACE_CLOSE
 

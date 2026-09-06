@@ -48,7 +48,7 @@ struct TableStruct_controller_5fto_5fdataplane_2eproto {
     PROTOBUF_SECTION_VARIABLE(protodesc_cold);
   static const ::PROTOBUF_NAMESPACE_ID::internal::AuxiliaryParseTableField aux[]
     PROTOBUF_SECTION_VARIABLE(protodesc_cold);
-  static const ::PROTOBUF_NAMESPACE_ID::internal::ParseTable schema[67]
+  static const ::PROTOBUF_NAMESPACE_ID::internal::ParseTable schema[69]
     PROTOBUF_SECTION_VARIABLE(protodesc_cold);
   static const ::PROTOBUF_NAMESPACE_ID::internal::FieldMetadata field_metadata[];
   static const ::PROTOBUF_NAMESPACE_ID::internal::SerializationTable serialization_table[];
@@ -212,6 +212,12 @@ extern PrimDefaultTypeInternal _Prim_default_instance_;
 class RelationExp;
 struct RelationExpDefaultTypeInternal;
 extern RelationExpDefaultTypeInternal _RelationExp_default_instance_;
+class RunQuantizedModelReq;
+struct RunQuantizedModelReqDefaultTypeInternal;
+extern RunQuantizedModelReqDefaultTypeInternal _RunQuantizedModelReq_default_instance_;
+class RunQuantizedModelResp;
+struct RunQuantizedModelRespDefaultTypeInternal;
+extern RunQuantizedModelRespDefaultTypeInternal _RunQuantizedModelResp_default_instance_;
 class SetActionProcReq;
 struct SetActionProcReqDefaultTypeInternal;
 extern SetActionProcReqDefaultTypeInternal _SetActionProcReq_default_instance_;
@@ -311,6 +317,8 @@ template<> ::rp4::ParserLevelReq* Arena::CreateMaybeMessage<::rp4::ParserLevelRe
 template<> ::rp4::ParserLevelResp* Arena::CreateMaybeMessage<::rp4::ParserLevelResp>(Arena*);
 template<> ::rp4::Prim* Arena::CreateMaybeMessage<::rp4::Prim>(Arena*);
 template<> ::rp4::RelationExp* Arena::CreateMaybeMessage<::rp4::RelationExp>(Arena*);
+template<> ::rp4::RunQuantizedModelReq* Arena::CreateMaybeMessage<::rp4::RunQuantizedModelReq>(Arena*);
+template<> ::rp4::RunQuantizedModelResp* Arena::CreateMaybeMessage<::rp4::RunQuantizedModelResp>(Arena*);
 template<> ::rp4::SetActionProcReq* Arena::CreateMaybeMessage<::rp4::SetActionProcReq>(Arena*);
 template<> ::rp4::SetActionProcResp* Arena::CreateMaybeMessage<::rp4::SetActionProcResp>(Arena*);
 template<> ::rp4::SetDefaultGateEntryReq* Arena::CreateMaybeMessage<::rp4::SetDefaultGateEntryReq>(Arena*);
@@ -553,6 +561,32 @@ inline bool ActivationFunction_Parse(
     ::PROTOBUF_NAMESPACE_ID::ConstStringParam name, ActivationFunction* value) {
   return ::PROTOBUF_NAMESPACE_ID::internal::ParseNamedEnum<ActivationFunction>(
     ActivationFunction_descriptor(), name, value);
+}
+enum ClassificationFunction : int {
+  CLASS_NONE = 0,
+  CLASS_BINARY_THRESHOLD = 1,
+  CLASS_MULTICLASS_ARGMAX = 2,
+  ClassificationFunction_INT_MIN_SENTINEL_DO_NOT_USE_ = std::numeric_limits<::PROTOBUF_NAMESPACE_ID::int32>::min(),
+  ClassificationFunction_INT_MAX_SENTINEL_DO_NOT_USE_ = std::numeric_limits<::PROTOBUF_NAMESPACE_ID::int32>::max()
+};
+bool ClassificationFunction_IsValid(int value);
+constexpr ClassificationFunction ClassificationFunction_MIN = CLASS_NONE;
+constexpr ClassificationFunction ClassificationFunction_MAX = CLASS_MULTICLASS_ARGMAX;
+constexpr int ClassificationFunction_ARRAYSIZE = ClassificationFunction_MAX + 1;
+
+const ::PROTOBUF_NAMESPACE_ID::EnumDescriptor* ClassificationFunction_descriptor();
+template<typename T>
+inline const std::string& ClassificationFunction_Name(T enum_t_value) {
+  static_assert(::std::is_same<T, ClassificationFunction>::value ||
+    ::std::is_integral<T>::value,
+    "Incorrect type passed to function ClassificationFunction_Name.");
+  return ::PROTOBUF_NAMESPACE_ID::internal::NameOfEnum(
+    ClassificationFunction_descriptor(), enum_t_value);
+}
+inline bool ClassificationFunction_Parse(
+    ::PROTOBUF_NAMESPACE_ID::ConstStringParam name, ClassificationFunction* value) {
+  return ::PROTOBUF_NAMESPACE_ID::internal::ParseNamedEnum<ClassificationFunction>(
+    ClassificationFunction_descriptor(), name, value);
 }
 // ===================================================================
 
@@ -10640,15 +10674,23 @@ class NeuronPrimitiveContext final :
   enum : int {
     kWeightsFieldNumber = 9,
     kBiasesFieldNumber = 10,
+    kInputScaleExponentsFieldNumber = 13,
     kContextIdFieldNumber = 1,
     kNumInputsFieldNumber = 2,
     kNumNeuronsFieldNumber = 3,
     kInputBitwidthFieldNumber = 4,
     kOutputBitwidthFieldNumber = 5,
     kOutputShiftFieldNumber = 6,
+    kActivationFieldNumber = 11,
     kInputsAreSignedFieldNumber = 7,
     kWeightsAreSignedFieldNumber = 8,
-    kActivationFieldNumber = 11,
+    kPowerOfTwoWeightsFieldNumber = 12,
+    kNearestEvenRoundingFieldNumber = 17,
+    kAccumulatorScaleExponentFieldNumber = 14,
+    kAccumulatorBitwidthFieldNumber = 15,
+    kOutputScaleExponentFieldNumber = 16,
+    kSaturatingArithmeticFieldNumber = 18,
+    kClassificationFieldNumber = 19,
   };
   // repeated sint32 weights = 9;
   int weights_size() const;
@@ -10672,27 +10714,49 @@ class NeuronPrimitiveContext final :
   ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
       mutable_weights();
 
-  // repeated sint32 biases = 10;
+  // repeated sint64 biases = 10;
   int biases_size() const;
   private:
   int _internal_biases_size() const;
   public:
   void clear_biases();
   private:
-  ::PROTOBUF_NAMESPACE_ID::int32 _internal_biases(int index) const;
-  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+  ::PROTOBUF_NAMESPACE_ID::int64 _internal_biases(int index) const;
+  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >&
       _internal_biases() const;
-  void _internal_add_biases(::PROTOBUF_NAMESPACE_ID::int32 value);
-  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+  void _internal_add_biases(::PROTOBUF_NAMESPACE_ID::int64 value);
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >*
       _internal_mutable_biases();
   public:
-  ::PROTOBUF_NAMESPACE_ID::int32 biases(int index) const;
-  void set_biases(int index, ::PROTOBUF_NAMESPACE_ID::int32 value);
-  void add_biases(::PROTOBUF_NAMESPACE_ID::int32 value);
-  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+  ::PROTOBUF_NAMESPACE_ID::int64 biases(int index) const;
+  void set_biases(int index, ::PROTOBUF_NAMESPACE_ID::int64 value);
+  void add_biases(::PROTOBUF_NAMESPACE_ID::int64 value);
+  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >&
       biases() const;
-  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >*
       mutable_biases();
+
+  // repeated sint32 inputScaleExponents = 13;
+  int inputscaleexponents_size() const;
+  private:
+  int _internal_inputscaleexponents_size() const;
+  public:
+  void clear_inputscaleexponents();
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_inputscaleexponents(int index) const;
+  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+      _internal_inputscaleexponents() const;
+  void _internal_add_inputscaleexponents(::PROTOBUF_NAMESPACE_ID::int32 value);
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+      _internal_mutable_inputscaleexponents();
+  public:
+  ::PROTOBUF_NAMESPACE_ID::int32 inputscaleexponents(int index) const;
+  void set_inputscaleexponents(int index, ::PROTOBUF_NAMESPACE_ID::int32 value);
+  void add_inputscaleexponents(::PROTOBUF_NAMESPACE_ID::int32 value);
+  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+      inputscaleexponents() const;
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+      mutable_inputscaleexponents();
 
   // uint32 contextId = 1;
   void clear_contextid();
@@ -10748,6 +10812,15 @@ class NeuronPrimitiveContext final :
   void _internal_set_outputshift(::PROTOBUF_NAMESPACE_ID::uint32 value);
   public:
 
+  // .rp4.ActivationFunction activation = 11;
+  void clear_activation();
+  ::rp4::ActivationFunction activation() const;
+  void set_activation(::rp4::ActivationFunction value);
+  private:
+  ::rp4::ActivationFunction _internal_activation() const;
+  void _internal_set_activation(::rp4::ActivationFunction value);
+  public:
+
   // bool inputsAreSigned = 7;
   void clear_inputsaresigned();
   bool inputsaresigned() const;
@@ -10766,13 +10839,67 @@ class NeuronPrimitiveContext final :
   void _internal_set_weightsaresigned(bool value);
   public:
 
-  // .rp4.ActivationFunction activation = 11;
-  void clear_activation();
-  ::rp4::ActivationFunction activation() const;
-  void set_activation(::rp4::ActivationFunction value);
+  // bool powerOfTwoWeights = 12;
+  void clear_poweroftwoweights();
+  bool poweroftwoweights() const;
+  void set_poweroftwoweights(bool value);
   private:
-  ::rp4::ActivationFunction _internal_activation() const;
-  void _internal_set_activation(::rp4::ActivationFunction value);
+  bool _internal_poweroftwoweights() const;
+  void _internal_set_poweroftwoweights(bool value);
+  public:
+
+  // bool nearestEvenRounding = 17;
+  void clear_nearestevenrounding();
+  bool nearestevenrounding() const;
+  void set_nearestevenrounding(bool value);
+  private:
+  bool _internal_nearestevenrounding() const;
+  void _internal_set_nearestevenrounding(bool value);
+  public:
+
+  // sint32 accumulatorScaleExponent = 14;
+  void clear_accumulatorscaleexponent();
+  ::PROTOBUF_NAMESPACE_ID::int32 accumulatorscaleexponent() const;
+  void set_accumulatorscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_accumulatorscaleexponent() const;
+  void _internal_set_accumulatorscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // uint32 accumulatorBitwidth = 15;
+  void clear_accumulatorbitwidth();
+  ::PROTOBUF_NAMESPACE_ID::uint32 accumulatorbitwidth() const;
+  void set_accumulatorbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_accumulatorbitwidth() const;
+  void _internal_set_accumulatorbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // sint32 outputScaleExponent = 16;
+  void clear_outputscaleexponent();
+  ::PROTOBUF_NAMESPACE_ID::int32 outputscaleexponent() const;
+  void set_outputscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_outputscaleexponent() const;
+  void _internal_set_outputscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // bool saturatingArithmetic = 18;
+  void clear_saturatingarithmetic();
+  bool saturatingarithmetic() const;
+  void set_saturatingarithmetic(bool value);
+  private:
+  bool _internal_saturatingarithmetic() const;
+  void _internal_set_saturatingarithmetic(bool value);
+  public:
+
+  // .rp4.ClassificationFunction classification = 19;
+  void clear_classification();
+  ::rp4::ClassificationFunction classification() const;
+  void set_classification(::rp4::ClassificationFunction value);
+  private:
+  ::rp4::ClassificationFunction _internal_classification() const;
+  void _internal_set_classification(::rp4::ClassificationFunction value);
   public:
 
   // @@protoc_insertion_point(class_scope:rp4.NeuronPrimitiveContext)
@@ -10784,17 +10911,26 @@ class NeuronPrimitiveContext final :
   typedef void DestructorSkippable_;
   ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 > weights_;
   mutable std::atomic<int> _weights_cached_byte_size_;
-  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 > biases_;
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 > biases_;
   mutable std::atomic<int> _biases_cached_byte_size_;
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 > inputscaleexponents_;
+  mutable std::atomic<int> _inputscaleexponents_cached_byte_size_;
   ::PROTOBUF_NAMESPACE_ID::uint32 contextid_;
   ::PROTOBUF_NAMESPACE_ID::uint32 numinputs_;
   ::PROTOBUF_NAMESPACE_ID::uint32 numneurons_;
   ::PROTOBUF_NAMESPACE_ID::uint32 inputbitwidth_;
   ::PROTOBUF_NAMESPACE_ID::uint32 outputbitwidth_;
   ::PROTOBUF_NAMESPACE_ID::uint32 outputshift_;
+  int activation_;
   bool inputsaresigned_;
   bool weightsaresigned_;
-  int activation_;
+  bool poweroftwoweights_;
+  bool nearestevenrounding_;
+  ::PROTOBUF_NAMESPACE_ID::int32 accumulatorscaleexponent_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 accumulatorbitwidth_;
+  ::PROTOBUF_NAMESPACE_ID::int32 outputscaleexponent_;
+  bool saturatingarithmetic_;
+  int classification_;
   mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   friend struct ::TableStruct_controller_5fto_5fdataplane_2eproto;
 };
@@ -11351,6 +11487,333 @@ class ClearNeuronPrimitiveContextsResp final :
   mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   friend struct ::TableStruct_controller_5fto_5fdataplane_2eproto;
 };
+// -------------------------------------------------------------------
+
+class RunQuantizedModelReq final :
+    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:rp4.RunQuantizedModelReq) */ {
+ public:
+  inline RunQuantizedModelReq() : RunQuantizedModelReq(nullptr) {}
+  ~RunQuantizedModelReq() override;
+  explicit constexpr RunQuantizedModelReq(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized);
+
+  RunQuantizedModelReq(const RunQuantizedModelReq& from);
+  RunQuantizedModelReq(RunQuantizedModelReq&& from) noexcept
+    : RunQuantizedModelReq() {
+    *this = ::std::move(from);
+  }
+
+  inline RunQuantizedModelReq& operator=(const RunQuantizedModelReq& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline RunQuantizedModelReq& operator=(RunQuantizedModelReq&& from) noexcept {
+    if (this == &from) return *this;
+    if (GetOwningArena() == from.GetOwningArena()
+  #ifdef PROTOBUF_FORCE_COPY_IN_MOVE
+        && GetOwningArena() != nullptr
+  #endif  // !PROTOBUF_FORCE_COPY_IN_MOVE
+    ) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* descriptor() {
+    return GetDescriptor();
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Reflection* GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const RunQuantizedModelReq& default_instance() {
+    return *internal_default_instance();
+  }
+  static inline const RunQuantizedModelReq* internal_default_instance() {
+    return reinterpret_cast<const RunQuantizedModelReq*>(
+               &_RunQuantizedModelReq_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages =
+    67;
+
+  friend void swap(RunQuantizedModelReq& a, RunQuantizedModelReq& b) {
+    a.Swap(&b);
+  }
+  inline void Swap(RunQuantizedModelReq* other) {
+    if (other == this) return;
+    if (GetOwningArena() == other->GetOwningArena()) {
+      InternalSwap(other);
+    } else {
+      ::PROTOBUF_NAMESPACE_ID::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(RunQuantizedModelReq* other) {
+    if (other == this) return;
+    GOOGLE_DCHECK(GetOwningArena() == other->GetOwningArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  inline RunQuantizedModelReq* New() const final {
+    return new RunQuantizedModelReq();
+  }
+
+  RunQuantizedModelReq* New(::PROTOBUF_NAMESPACE_ID::Arena* arena) const final {
+    return CreateMaybeMessage<RunQuantizedModelReq>(arena);
+  }
+  using ::PROTOBUF_NAMESPACE_ID::Message::CopyFrom;
+  void CopyFrom(const RunQuantizedModelReq& from);
+  using ::PROTOBUF_NAMESPACE_ID::Message::MergeFrom;
+  void MergeFrom(const RunQuantizedModelReq& from);
+  private:
+  static void MergeImpl(::PROTOBUF_NAMESPACE_ID::Message* to, const ::PROTOBUF_NAMESPACE_ID::Message& from);
+  public:
+  PROTOBUF_ATTRIBUTE_REINITIALIZES void Clear() final;
+  bool IsInitialized() const final;
+
+  size_t ByteSizeLong() const final;
+  const char* _InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) final;
+  ::PROTOBUF_NAMESPACE_ID::uint8* _InternalSerialize(
+      ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const final;
+  int GetCachedSize() const final { return _cached_size_.Get(); }
+
+  private:
+  void SharedCtor();
+  void SharedDtor();
+  void SetCachedSize(int size) const final;
+  void InternalSwap(RunQuantizedModelReq* other);
+  friend class ::PROTOBUF_NAMESPACE_ID::internal::AnyMetadata;
+  static ::PROTOBUF_NAMESPACE_ID::StringPiece FullMessageName() {
+    return "rp4.RunQuantizedModelReq";
+  }
+  protected:
+  explicit RunQuantizedModelReq(::PROTOBUF_NAMESPACE_ID::Arena* arena,
+                       bool is_message_owned = false);
+  private:
+  static void ArenaDtor(void* object);
+  inline void RegisterArenaDtor(::PROTOBUF_NAMESPACE_ID::Arena* arena);
+  public:
+
+  static const ClassData _class_data_;
+  const ::PROTOBUF_NAMESPACE_ID::Message::ClassData*GetClassData() const final;
+
+  ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadata() const final;
+
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+
+  enum : int {
+    kFeaturesFieldNumber = 1,
+  };
+  // repeated sint32 features = 1;
+  int features_size() const;
+  private:
+  int _internal_features_size() const;
+  public:
+  void clear_features();
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_features(int index) const;
+  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+      _internal_features() const;
+  void _internal_add_features(::PROTOBUF_NAMESPACE_ID::int32 value);
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+      _internal_mutable_features();
+  public:
+  ::PROTOBUF_NAMESPACE_ID::int32 features(int index) const;
+  void set_features(int index, ::PROTOBUF_NAMESPACE_ID::int32 value);
+  void add_features(::PROTOBUF_NAMESPACE_ID::int32 value);
+  const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+      features() const;
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+      mutable_features();
+
+  // @@protoc_insertion_point(class_scope:rp4.RunQuantizedModelReq)
+ private:
+  class _Internal;
+
+  template <typename T> friend class ::PROTOBUF_NAMESPACE_ID::Arena::InternalHelper;
+  typedef void InternalArenaConstructable_;
+  typedef void DestructorSkippable_;
+  ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 > features_;
+  mutable std::atomic<int> _features_cached_byte_size_;
+  mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
+  friend struct ::TableStruct_controller_5fto_5fdataplane_2eproto;
+};
+// -------------------------------------------------------------------
+
+class RunQuantizedModelResp final :
+    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:rp4.RunQuantizedModelResp) */ {
+ public:
+  inline RunQuantizedModelResp() : RunQuantizedModelResp(nullptr) {}
+  ~RunQuantizedModelResp() override;
+  explicit constexpr RunQuantizedModelResp(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized);
+
+  RunQuantizedModelResp(const RunQuantizedModelResp& from);
+  RunQuantizedModelResp(RunQuantizedModelResp&& from) noexcept
+    : RunQuantizedModelResp() {
+    *this = ::std::move(from);
+  }
+
+  inline RunQuantizedModelResp& operator=(const RunQuantizedModelResp& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline RunQuantizedModelResp& operator=(RunQuantizedModelResp&& from) noexcept {
+    if (this == &from) return *this;
+    if (GetOwningArena() == from.GetOwningArena()
+  #ifdef PROTOBUF_FORCE_COPY_IN_MOVE
+        && GetOwningArena() != nullptr
+  #endif  // !PROTOBUF_FORCE_COPY_IN_MOVE
+    ) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* descriptor() {
+    return GetDescriptor();
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Reflection* GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const RunQuantizedModelResp& default_instance() {
+    return *internal_default_instance();
+  }
+  static inline const RunQuantizedModelResp* internal_default_instance() {
+    return reinterpret_cast<const RunQuantizedModelResp*>(
+               &_RunQuantizedModelResp_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages =
+    68;
+
+  friend void swap(RunQuantizedModelResp& a, RunQuantizedModelResp& b) {
+    a.Swap(&b);
+  }
+  inline void Swap(RunQuantizedModelResp* other) {
+    if (other == this) return;
+    if (GetOwningArena() == other->GetOwningArena()) {
+      InternalSwap(other);
+    } else {
+      ::PROTOBUF_NAMESPACE_ID::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(RunQuantizedModelResp* other) {
+    if (other == this) return;
+    GOOGLE_DCHECK(GetOwningArena() == other->GetOwningArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  inline RunQuantizedModelResp* New() const final {
+    return new RunQuantizedModelResp();
+  }
+
+  RunQuantizedModelResp* New(::PROTOBUF_NAMESPACE_ID::Arena* arena) const final {
+    return CreateMaybeMessage<RunQuantizedModelResp>(arena);
+  }
+  using ::PROTOBUF_NAMESPACE_ID::Message::CopyFrom;
+  void CopyFrom(const RunQuantizedModelResp& from);
+  using ::PROTOBUF_NAMESPACE_ID::Message::MergeFrom;
+  void MergeFrom(const RunQuantizedModelResp& from);
+  private:
+  static void MergeImpl(::PROTOBUF_NAMESPACE_ID::Message* to, const ::PROTOBUF_NAMESPACE_ID::Message& from);
+  public:
+  PROTOBUF_ATTRIBUTE_REINITIALIZES void Clear() final;
+  bool IsInitialized() const final;
+
+  size_t ByteSizeLong() const final;
+  const char* _InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) final;
+  ::PROTOBUF_NAMESPACE_ID::uint8* _InternalSerialize(
+      ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const final;
+  int GetCachedSize() const final { return _cached_size_.Get(); }
+
+  private:
+  void SharedCtor();
+  void SharedDtor();
+  void SetCachedSize(int size) const final;
+  void InternalSwap(RunQuantizedModelResp* other);
+  friend class ::PROTOBUF_NAMESPACE_ID::internal::AnyMetadata;
+  static ::PROTOBUF_NAMESPACE_ID::StringPiece FullMessageName() {
+    return "rp4.RunQuantizedModelResp";
+  }
+  protected:
+  explicit RunQuantizedModelResp(::PROTOBUF_NAMESPACE_ID::Arena* arena,
+                       bool is_message_owned = false);
+  private:
+  static void ArenaDtor(void* object);
+  inline void RegisterArenaDtor(::PROTOBUF_NAMESPACE_ID::Arena* arena);
+  public:
+
+  static const ClassData _class_data_;
+  const ::PROTOBUF_NAMESPACE_ID::Message::ClassData*GetClassData() const final;
+
+  ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadata() const final;
+
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+
+  enum : int {
+    kErrorFieldNumber = 3,
+    kResFieldNumber = 1,
+    kPredictionFieldNumber = 2,
+  };
+  // string error = 3;
+  void clear_error();
+  const std::string& error() const;
+  template <typename ArgT0 = const std::string&, typename... ArgT>
+  void set_error(ArgT0&& arg0, ArgT... args);
+  std::string* mutable_error();
+  PROTOBUF_MUST_USE_RESULT std::string* release_error();
+  void set_allocated_error(std::string* error);
+  private:
+  const std::string& _internal_error() const;
+  inline PROTOBUF_ALWAYS_INLINE void _internal_set_error(const std::string& value);
+  std::string* _internal_mutable_error();
+  public:
+
+  // .rp4.Res res = 1;
+  void clear_res();
+  ::rp4::Res res() const;
+  void set_res(::rp4::Res value);
+  private:
+  ::rp4::Res _internal_res() const;
+  void _internal_set_res(::rp4::Res value);
+  public:
+
+  // uint32 prediction = 2;
+  void clear_prediction();
+  ::PROTOBUF_NAMESPACE_ID::uint32 prediction() const;
+  void set_prediction(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_prediction() const;
+  void _internal_set_prediction(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // @@protoc_insertion_point(class_scope:rp4.RunQuantizedModelResp)
+ private:
+  class _Internal;
+
+  template <typename T> friend class ::PROTOBUF_NAMESPACE_ID::Arena::InternalHelper;
+  typedef void InternalArenaConstructable_;
+  typedef void DestructorSkippable_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr error_;
+  int res_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 prediction_;
+  mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
+  friend struct ::TableStruct_controller_5fto_5fdataplane_2eproto;
+};
 // ===================================================================
 
 
@@ -11374,7 +11837,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 HeaderInfo::headerid() const {
   return _internal_headerid();
 }
 inline void HeaderInfo::_internal_set_headerid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   headerid_ = value;
 }
 inline void HeaderInfo::set_headerid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11394,7 +11857,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 HeaderInfo::headerlength() const {
   return _internal_headerlength();
 }
 inline void HeaderInfo::_internal_set_headerlength(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   headerlength_ = value;
 }
 inline void HeaderInfo::set_headerlength(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11414,7 +11877,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 HeaderInfo::headeroffset() const {
   return _internal_headeroffset();
 }
 inline void HeaderInfo::_internal_set_headeroffset(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   headeroffset_ = value;
 }
 inline void HeaderInfo::set_headeroffset(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11482,7 +11945,7 @@ inline ::rp4::Res SetMetadataResp::res() const {
   return _internal_res();
 }
 inline void SetMetadataResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetMetadataResp::set_res(::rp4::Res value) {
@@ -11506,7 +11969,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearStageReq::procid() const {
   return _internal_procid();
 }
 inline void ClearStageReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ClearStageReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11530,7 +11993,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ParserLevelReq::procid() const {
   return _internal_procid();
 }
 inline void ParserLevelReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ParserLevelReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11550,7 +12013,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ParserLevelReq::parserlevel() const {
   return _internal_parserlevel();
 }
 inline void ParserLevelReq::_internal_set_parserlevel(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   parserlevel_ = value;
 }
 inline void ParserLevelReq::set_parserlevel(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11574,7 +12037,7 @@ inline ::rp4::Res ParserLevelResp::res() const {
   return _internal_res();
 }
 inline void ParserLevelResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ParserLevelResp::set_res(::rp4::Res value) {
@@ -11598,7 +12061,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 FieldInfo::hdrid() const {
   return _internal_hdrid();
 }
 inline void FieldInfo::_internal_set_hdrid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   hdrid_ = value;
 }
 inline void FieldInfo::set_hdrid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11618,7 +12081,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 FieldInfo::internaloffset() const {
   return _internal_internaloffset();
 }
 inline void FieldInfo::_internal_set_internaloffset(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   internaloffset_ = value;
 }
 inline void FieldInfo::set_internaloffset(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11638,7 +12101,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 FieldInfo::fieldlen() const {
   return _internal_fieldlen();
 }
 inline void FieldInfo::_internal_set_fieldlen(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   fieldlen_ = value;
 }
 inline void FieldInfo::set_fieldlen(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11658,7 +12121,7 @@ inline ::rp4::FieldType FieldInfo::fieldtype() const {
   return _internal_fieldtype();
 }
 inline void FieldInfo::_internal_set_fieldtype(::rp4::FieldType value) {
-  
+
   fieldtype_ = value;
 }
 inline void FieldInfo::set_fieldtype(::rp4::FieldType value) {
@@ -11682,7 +12145,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::procid() const {
   return _internal_procid();
 }
 inline void ModParserEntryReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ModParserEntryReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11702,7 +12165,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::parserlevel() const {
   return _internal_parserlevel();
 }
 inline void ModParserEntryReq::_internal_set_parserlevel(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   parserlevel_ = value;
 }
 inline void ModParserEntryReq::set_parserlevel(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11722,7 +12185,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::state() const {
   return _internal_state();
 }
 inline void ModParserEntryReq::_internal_set_state(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   state_ = value;
 }
 inline void ModParserEntryReq::set_state(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11742,7 +12205,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 ModParserEntryReq::key() const {
   return _internal_key();
 }
 inline void ModParserEntryReq::_internal_set_key(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   key_ = value;
 }
 inline void ModParserEntryReq::set_key(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -11762,7 +12225,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::mask() const {
   return _internal_mask();
 }
 inline void ModParserEntryReq::_internal_set_mask(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   mask_ = value;
 }
 inline void ModParserEntryReq::set_mask(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11782,7 +12245,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::hdrid() const {
   return _internal_hdrid();
 }
 inline void ModParserEntryReq::_internal_set_hdrid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   hdrid_ = value;
 }
 inline void ModParserEntryReq::set_hdrid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11802,7 +12265,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::hdrlen() const {
   return _internal_hdrlen();
 }
 inline void ModParserEntryReq::_internal_set_hdrlen(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   hdrlen_ = value;
 }
 inline void ModParserEntryReq::set_hdrlen(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11822,7 +12285,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::nextstate() const {
   return _internal_nextstate();
 }
 inline void ModParserEntryReq::_internal_set_nextstate(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   nextstate_ = value;
 }
 inline void ModParserEntryReq::set_nextstate(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11842,7 +12305,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::transfieldnum() const {
   return _internal_transfieldnum();
 }
 inline void ModParserEntryReq::_internal_set_transfieldnum(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   transfieldnum_ = value;
 }
 inline void ModParserEntryReq::set_transfieldnum(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11902,7 +12365,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModParserEntryReq::miss_act() const {
   return _internal_miss_act();
 }
 inline void ModParserEntryReq::_internal_set_miss_act(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   miss_act_ = value;
 }
 inline void ModParserEntryReq::set_miss_act(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11926,7 +12389,7 @@ inline ::rp4::Res ModParserEntryResp::res() const {
   return _internal_res();
 }
 inline void ModParserEntryResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ModParserEntryResp::set_res(::rp4::Res value) {
@@ -11950,7 +12413,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearParserReq::procid() const {
   return _internal_procid();
 }
 inline void ClearParserReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ClearParserReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -11974,7 +12437,7 @@ inline ::rp4::Res ClearParserResp::res() const {
   return _internal_res();
 }
 inline void ClearParserResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearParserResp::set_res(::rp4::Res value) {
@@ -11998,7 +12461,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 Data::len() const {
   return _internal_len();
 }
 inline void Data::_internal_set_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   len_ = value;
 }
 inline void Data::set_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12017,7 +12480,7 @@ inline const std::string& Data::val() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void Data::set_val(ArgT0&& arg0, ArgT... args) {
- 
+
  val_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.Data.val)
 }
@@ -12030,11 +12493,11 @@ inline const std::string& Data::_internal_val() const {
   return val_.Get();
 }
 inline void Data::_internal_set_val(const std::string& value) {
-  
+
   val_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* Data::_internal_mutable_val() {
-  
+
   return val_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* Data::release_val() {
@@ -12043,9 +12506,9 @@ inline std::string* Data::release_val() {
 }
 inline void Data::set_allocated_val(std::string* val) {
   if (val != nullptr) {
-    
+
   } else {
-    
+
   }
   val_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), val,
       GetArenaForAllocation());
@@ -12068,7 +12531,7 @@ inline ::rp4::GateEntryType GateEntry::type() const {
   return _internal_type();
 }
 inline void GateEntry::_internal_set_type(::rp4::GateEntryType value) {
-  
+
   type_ = value;
 }
 inline void GateEntry::set_type(::rp4::GateEntryType value) {
@@ -12088,7 +12551,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 GateEntry::val() const {
   return _internal_val();
 }
 inline void GateEntry::_internal_set_val(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   val_ = value;
 }
 inline void GateEntry::set_val(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12112,7 +12575,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetDefaultGateEntryReq::proc_id() const {
   return _internal_proc_id();
 }
 inline void SetDefaultGateEntryReq::_internal_set_proc_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   proc_id_ = value;
 }
 inline void SetDefaultGateEntryReq::set_proc_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12149,14 +12612,14 @@ inline void SetDefaultGateEntryReq::unsafe_arena_set_allocated_default_entry(
   }
   default_entry_ = default_entry;
   if (default_entry) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.SetDefaultGateEntryReq.default_entry)
 }
 inline ::rp4::GateEntry* SetDefaultGateEntryReq::release_default_entry() {
-  
+
   ::rp4::GateEntry* temp = default_entry_;
   default_entry_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -12172,13 +12635,13 @@ inline ::rp4::GateEntry* SetDefaultGateEntryReq::release_default_entry() {
 }
 inline ::rp4::GateEntry* SetDefaultGateEntryReq::unsafe_arena_release_default_entry() {
   // @@protoc_insertion_point(field_release:rp4.SetDefaultGateEntryReq.default_entry)
-  
+
   ::rp4::GateEntry* temp = default_entry_;
   default_entry_ = nullptr;
   return temp;
 }
 inline ::rp4::GateEntry* SetDefaultGateEntryReq::_internal_mutable_default_entry() {
-  
+
   if (default_entry_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::GateEntry>(GetArenaForAllocation());
     default_entry_ = p;
@@ -12202,9 +12665,9 @@ inline void SetDefaultGateEntryReq::set_allocated_default_entry(::rp4::GateEntry
       default_entry = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, default_entry, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   default_entry_ = default_entry;
   // @@protoc_insertion_point(field_set_allocated:rp4.SetDefaultGateEntryReq.default_entry)
@@ -12226,7 +12689,7 @@ inline ::rp4::Res SetDefaultGateEntryResp::res() const {
   return _internal_res();
 }
 inline void SetDefaultGateEntryResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetDefaultGateEntryResp::set_res(::rp4::Res value) {
@@ -12250,7 +12713,7 @@ inline ::rp4::ParameterType GatewayParam::paramtype() const {
   return _internal_paramtype();
 }
 inline void GatewayParam::_internal_set_paramtype(::rp4::ParameterType value) {
-  
+
   paramtype_ = value;
 }
 inline void GatewayParam::set_paramtype(::rp4::ParameterType value) {
@@ -12448,14 +12911,14 @@ inline void RelationExp::unsafe_arena_set_allocated_param1(
   }
   param1_ = param1;
   if (param1) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.RelationExp.param1)
 }
 inline ::rp4::GatewayParam* RelationExp::release_param1() {
-  
+
   ::rp4::GatewayParam* temp = param1_;
   param1_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -12471,13 +12934,13 @@ inline ::rp4::GatewayParam* RelationExp::release_param1() {
 }
 inline ::rp4::GatewayParam* RelationExp::unsafe_arena_release_param1() {
   // @@protoc_insertion_point(field_release:rp4.RelationExp.param1)
-  
+
   ::rp4::GatewayParam* temp = param1_;
   param1_ = nullptr;
   return temp;
 }
 inline ::rp4::GatewayParam* RelationExp::_internal_mutable_param1() {
-  
+
   if (param1_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::GatewayParam>(GetArenaForAllocation());
     param1_ = p;
@@ -12501,9 +12964,9 @@ inline void RelationExp::set_allocated_param1(::rp4::GatewayParam* param1) {
       param1 = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, param1, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   param1_ = param1;
   // @@protoc_insertion_point(field_set_allocated:rp4.RelationExp.param1)
@@ -12538,14 +13001,14 @@ inline void RelationExp::unsafe_arena_set_allocated_param2(
   }
   param2_ = param2;
   if (param2) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.RelationExp.param2)
 }
 inline ::rp4::GatewayParam* RelationExp::release_param2() {
-  
+
   ::rp4::GatewayParam* temp = param2_;
   param2_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -12561,13 +13024,13 @@ inline ::rp4::GatewayParam* RelationExp::release_param2() {
 }
 inline ::rp4::GatewayParam* RelationExp::unsafe_arena_release_param2() {
   // @@protoc_insertion_point(field_release:rp4.RelationExp.param2)
-  
+
   ::rp4::GatewayParam* temp = param2_;
   param2_ = nullptr;
   return temp;
 }
 inline ::rp4::GatewayParam* RelationExp::_internal_mutable_param2() {
-  
+
   if (param2_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::GatewayParam>(GetArenaForAllocation());
     param2_ = p;
@@ -12591,9 +13054,9 @@ inline void RelationExp::set_allocated_param2(::rp4::GatewayParam* param2) {
       param2 = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, param2, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   param2_ = param2;
   // @@protoc_insertion_point(field_set_allocated:rp4.RelationExp.param2)
@@ -12611,7 +13074,7 @@ inline ::rp4::RelationCode RelationExp::relation() const {
   return _internal_relation();
 }
 inline void RelationExp::_internal_set_relation(::rp4::RelationCode value) {
-  
+
   relation_ = value;
 }
 inline void RelationExp::set_relation(::rp4::RelationCode value) {
@@ -12635,7 +13098,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertRelationExpReq::procid() const {
   return _internal_procid();
 }
 inline void InsertRelationExpReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void InsertRelationExpReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12672,14 +13135,14 @@ inline void InsertRelationExpReq::unsafe_arena_set_allocated_param1(
   }
   param1_ = param1;
   if (param1) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.InsertRelationExpReq.param1)
 }
 inline ::rp4::GatewayParam* InsertRelationExpReq::release_param1() {
-  
+
   ::rp4::GatewayParam* temp = param1_;
   param1_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -12695,13 +13158,13 @@ inline ::rp4::GatewayParam* InsertRelationExpReq::release_param1() {
 }
 inline ::rp4::GatewayParam* InsertRelationExpReq::unsafe_arena_release_param1() {
   // @@protoc_insertion_point(field_release:rp4.InsertRelationExpReq.param1)
-  
+
   ::rp4::GatewayParam* temp = param1_;
   param1_ = nullptr;
   return temp;
 }
 inline ::rp4::GatewayParam* InsertRelationExpReq::_internal_mutable_param1() {
-  
+
   if (param1_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::GatewayParam>(GetArenaForAllocation());
     param1_ = p;
@@ -12725,9 +13188,9 @@ inline void InsertRelationExpReq::set_allocated_param1(::rp4::GatewayParam* para
       param1 = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, param1, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   param1_ = param1;
   // @@protoc_insertion_point(field_set_allocated:rp4.InsertRelationExpReq.param1)
@@ -12762,14 +13225,14 @@ inline void InsertRelationExpReq::unsafe_arena_set_allocated_param2(
   }
   param2_ = param2;
   if (param2) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.InsertRelationExpReq.param2)
 }
 inline ::rp4::GatewayParam* InsertRelationExpReq::release_param2() {
-  
+
   ::rp4::GatewayParam* temp = param2_;
   param2_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -12785,13 +13248,13 @@ inline ::rp4::GatewayParam* InsertRelationExpReq::release_param2() {
 }
 inline ::rp4::GatewayParam* InsertRelationExpReq::unsafe_arena_release_param2() {
   // @@protoc_insertion_point(field_release:rp4.InsertRelationExpReq.param2)
-  
+
   ::rp4::GatewayParam* temp = param2_;
   param2_ = nullptr;
   return temp;
 }
 inline ::rp4::GatewayParam* InsertRelationExpReq::_internal_mutable_param2() {
-  
+
   if (param2_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::GatewayParam>(GetArenaForAllocation());
     param2_ = p;
@@ -12815,9 +13278,9 @@ inline void InsertRelationExpReq::set_allocated_param2(::rp4::GatewayParam* para
       param2 = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, param2, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   param2_ = param2;
   // @@protoc_insertion_point(field_set_allocated:rp4.InsertRelationExpReq.param2)
@@ -12835,7 +13298,7 @@ inline ::rp4::RelationCode InsertRelationExpReq::relation() const {
   return _internal_relation();
 }
 inline void InsertRelationExpReq::_internal_set_relation(::rp4::RelationCode value) {
-  
+
   relation_ = value;
 }
 inline void InsertRelationExpReq::set_relation(::rp4::RelationCode value) {
@@ -12859,7 +13322,7 @@ inline ::rp4::Res InsertRelationExpResp::res() const {
   return _internal_res();
 }
 inline void InsertRelationExpResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void InsertRelationExpResp::set_res(::rp4::Res value) {
@@ -12883,7 +13346,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearRelationExpReq::procid() const {
   return _internal_procid();
 }
 inline void ClearRelationExpReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ClearRelationExpReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12907,7 +13370,7 @@ inline ::rp4::Res ClearRelationExpResp::res() const {
   return _internal_res();
 }
 inline void ClearRelationExpResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearRelationExpResp::set_res(::rp4::Res value) {
@@ -12931,7 +13394,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearResMapReq::procid() const {
   return _internal_procid();
 }
 inline void ClearResMapReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ClearResMapReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12955,7 +13418,7 @@ inline ::rp4::Res ClearResMapResp::res() const {
   return _internal_res();
 }
 inline void ClearResMapResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearResMapResp::set_res(::rp4::Res value) {
@@ -12979,7 +13442,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModResMapReq::procid() const {
   return _internal_procid();
 }
 inline void ModResMapReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ModResMapReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -12999,7 +13462,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ModResMapReq::key() const {
   return _internal_key();
 }
 inline void ModResMapReq::_internal_set_key(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   key_ = value;
 }
 inline void ModResMapReq::set_key(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13036,14 +13499,14 @@ inline void ModResMapReq::unsafe_arena_set_allocated_entry(
   }
   entry_ = entry;
   if (entry) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.ModResMapReq.entry)
 }
 inline ::rp4::GateEntry* ModResMapReq::release_entry() {
-  
+
   ::rp4::GateEntry* temp = entry_;
   entry_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -13059,13 +13522,13 @@ inline ::rp4::GateEntry* ModResMapReq::release_entry() {
 }
 inline ::rp4::GateEntry* ModResMapReq::unsafe_arena_release_entry() {
   // @@protoc_insertion_point(field_release:rp4.ModResMapReq.entry)
-  
+
   ::rp4::GateEntry* temp = entry_;
   entry_ = nullptr;
   return temp;
 }
 inline ::rp4::GateEntry* ModResMapReq::_internal_mutable_entry() {
-  
+
   if (entry_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::GateEntry>(GetArenaForAllocation());
     entry_ = p;
@@ -13089,9 +13552,9 @@ inline void ModResMapReq::set_allocated_entry(::rp4::GateEntry* entry) {
       entry = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, entry, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   entry_ = entry;
   // @@protoc_insertion_point(field_set_allocated:rp4.ModResMapReq.entry)
@@ -13113,7 +13576,7 @@ inline ::rp4::Res ModResMapResp::res() const {
   return _internal_res();
 }
 inline void ModResMapResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ModResMapResp::set_res(::rp4::Res value) {
@@ -13137,7 +13600,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetNoTableReq::procid() const {
   return _internal_procid();
 }
 inline void SetNoTableReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void SetNoTableReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13157,7 +13620,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetNoTableReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void SetNoTableReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void SetNoTableReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13177,7 +13640,7 @@ inline bool SetNoTableReq::notable() const {
   return _internal_notable();
 }
 inline void SetNoTableReq::_internal_set_notable(bool value) {
-  
+
   notable_ = value;
 }
 inline void SetNoTableReq::set_notable(bool value) {
@@ -13201,7 +13664,7 @@ inline ::rp4::Res SetNoTableResp::res() const {
   return _internal_res();
 }
 inline void SetNoTableResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetNoTableResp::set_res(::rp4::Res value) {
@@ -13225,7 +13688,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ActionProc::actionid() const {
   return _internal_actionid();
 }
 inline void ActionProc::_internal_set_actionid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   actionid_ = value;
 }
 inline void ActionProc::set_actionid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13245,7 +13708,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ActionProc::procid() const {
   return _internal_procid();
 }
 inline void ActionProc::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ActionProc::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13269,7 +13732,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetActionProcReq::procid() const {
   return _internal_procid();
 }
 inline void SetActionProcReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void SetActionProcReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13289,7 +13752,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetActionProcReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void SetActionProcReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void SetActionProcReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13353,7 +13816,7 @@ inline ::rp4::Res SetActionProcResp::res() const {
   return _internal_res();
 }
 inline void SetActionProcResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetActionProcResp::set_res(::rp4::Res value) {
@@ -13377,7 +13840,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMemConfigReq::procid() const {
   return _internal_procid();
 }
 inline void SetMemConfigReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void SetMemConfigReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13397,7 +13860,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMemConfigReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void SetMemConfigReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void SetMemConfigReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13417,7 +13880,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMemConfigReq::keywidth() const {
   return _internal_keywidth();
 }
 inline void SetMemConfigReq::_internal_set_keywidth(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   keywidth_ = value;
 }
 inline void SetMemConfigReq::set_keywidth(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13437,7 +13900,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMemConfigReq::valuewidth() const {
   return _internal_valuewidth();
 }
 inline void SetMemConfigReq::_internal_set_valuewidth(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   valuewidth_ = value;
 }
 inline void SetMemConfigReq::set_valuewidth(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13456,7 +13919,7 @@ inline const std::string& SetMemConfigReq::keyconfig() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void SetMemConfigReq::set_keyconfig(ArgT0&& arg0, ArgT... args) {
- 
+
  keyconfig_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.SetMemConfigReq.keyConfig)
 }
@@ -13469,11 +13932,11 @@ inline const std::string& SetMemConfigReq::_internal_keyconfig() const {
   return keyconfig_.Get();
 }
 inline void SetMemConfigReq::_internal_set_keyconfig(const std::string& value) {
-  
+
   keyconfig_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* SetMemConfigReq::_internal_mutable_keyconfig() {
-  
+
   return keyconfig_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* SetMemConfigReq::release_keyconfig() {
@@ -13482,9 +13945,9 @@ inline std::string* SetMemConfigReq::release_keyconfig() {
 }
 inline void SetMemConfigReq::set_allocated_keyconfig(std::string* keyconfig) {
   if (keyconfig != nullptr) {
-    
+
   } else {
-    
+
   }
   keyconfig_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), keyconfig,
       GetArenaForAllocation());
@@ -13502,7 +13965,7 @@ inline const std::string& SetMemConfigReq::valueconfig() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void SetMemConfigReq::set_valueconfig(ArgT0&& arg0, ArgT... args) {
- 
+
  valueconfig_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.SetMemConfigReq.valueConfig)
 }
@@ -13515,11 +13978,11 @@ inline const std::string& SetMemConfigReq::_internal_valueconfig() const {
   return valueconfig_.Get();
 }
 inline void SetMemConfigReq::_internal_set_valueconfig(const std::string& value) {
-  
+
   valueconfig_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* SetMemConfigReq::_internal_mutable_valueconfig() {
-  
+
   return valueconfig_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* SetMemConfigReq::release_valueconfig() {
@@ -13528,9 +13991,9 @@ inline std::string* SetMemConfigReq::release_valueconfig() {
 }
 inline void SetMemConfigReq::set_allocated_valueconfig(std::string* valueconfig) {
   if (valueconfig != nullptr) {
-    
+
   } else {
-    
+
   }
   valueconfig_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), valueconfig,
       GetArenaForAllocation());
@@ -13549,7 +14012,7 @@ inline ::rp4::MatchType SetMemConfigReq::matchtype() const {
   return _internal_matchtype();
 }
 inline void SetMemConfigReq::_internal_set_matchtype(::rp4::MatchType value) {
-  
+
   matchtype_ = value;
 }
 inline void SetMemConfigReq::set_matchtype(::rp4::MatchType value) {
@@ -13569,7 +14032,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMemConfigReq::depth() const {
   return _internal_depth();
 }
 inline void SetMemConfigReq::_internal_set_depth(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   depth_ = value;
 }
 inline void SetMemConfigReq::set_depth(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13589,7 +14052,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMemConfigReq::missactid() const {
   return _internal_missactid();
 }
 inline void SetMemConfigReq::_internal_set_missactid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   missactid_ = value;
 }
 inline void SetMemConfigReq::set_missactid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13613,7 +14076,7 @@ inline ::rp4::Res SetMemConfigResp::res() const {
   return _internal_res();
 }
 inline void SetMemConfigResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetMemConfigResp::set_res(::rp4::Res value) {
@@ -13637,7 +14100,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetFieldInfoReq::procid() const {
   return _internal_procid();
 }
 inline void SetFieldInfoReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void SetFieldInfoReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13657,7 +14120,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetFieldInfoReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void SetFieldInfoReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void SetFieldInfoReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13721,7 +14184,7 @@ inline ::rp4::Res SetFieldInfoResp::res() const {
   return _internal_res();
 }
 inline void SetFieldInfoResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetFieldInfoResp::set_res(::rp4::Res value) {
@@ -13745,7 +14208,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertSramEntryReq::procid() const {
   return _internal_procid();
 }
 inline void InsertSramEntryReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void InsertSramEntryReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13765,7 +14228,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertSramEntryReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void InsertSramEntryReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void InsertSramEntryReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13784,7 +14247,7 @@ inline const std::string& InsertSramEntryReq::key() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void InsertSramEntryReq::set_key(ArgT0&& arg0, ArgT... args) {
- 
+
  key_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.InsertSramEntryReq.key)
 }
@@ -13797,11 +14260,11 @@ inline const std::string& InsertSramEntryReq::_internal_key() const {
   return key_.Get();
 }
 inline void InsertSramEntryReq::_internal_set_key(const std::string& value) {
-  
+
   key_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* InsertSramEntryReq::_internal_mutable_key() {
-  
+
   return key_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* InsertSramEntryReq::release_key() {
@@ -13810,9 +14273,9 @@ inline std::string* InsertSramEntryReq::release_key() {
 }
 inline void InsertSramEntryReq::set_allocated_key(std::string* key) {
   if (key != nullptr) {
-    
+
   } else {
-    
+
   }
   key_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), key,
       GetArenaForAllocation());
@@ -13830,7 +14293,7 @@ inline const std::string& InsertSramEntryReq::value() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void InsertSramEntryReq::set_value(ArgT0&& arg0, ArgT... args) {
- 
+
  value_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.InsertSramEntryReq.value)
 }
@@ -13843,11 +14306,11 @@ inline const std::string& InsertSramEntryReq::_internal_value() const {
   return value_.Get();
 }
 inline void InsertSramEntryReq::_internal_set_value(const std::string& value) {
-  
+
   value_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* InsertSramEntryReq::_internal_mutable_value() {
-  
+
   return value_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* InsertSramEntryReq::release_value() {
@@ -13856,9 +14319,9 @@ inline std::string* InsertSramEntryReq::release_value() {
 }
 inline void InsertSramEntryReq::set_allocated_value(std::string* value) {
   if (value != nullptr) {
-    
+
   } else {
-    
+
   }
   value_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), value,
       GetArenaForAllocation());
@@ -13877,7 +14340,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertSramEntryReq::key_byte_len() const {
   return _internal_key_byte_len();
 }
 inline void InsertSramEntryReq::_internal_set_key_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   key_byte_len_ = value;
 }
 inline void InsertSramEntryReq::set_key_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13897,7 +14360,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertSramEntryReq::value_byte_len() const
   return _internal_value_byte_len();
 }
 inline void InsertSramEntryReq::_internal_set_value_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   value_byte_len_ = value;
 }
 inline void InsertSramEntryReq::set_value_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13921,7 +14384,7 @@ inline ::rp4::Res InsertSramEntryResp::res() const {
   return _internal_res();
 }
 inline void InsertSramEntryResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void InsertSramEntryResp::set_res(::rp4::Res value) {
@@ -13945,7 +14408,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertTcamEntryReq::procid() const {
   return _internal_procid();
 }
 inline void InsertTcamEntryReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void InsertTcamEntryReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13965,7 +14428,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertTcamEntryReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void InsertTcamEntryReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void InsertTcamEntryReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -13984,7 +14447,7 @@ inline const std::string& InsertTcamEntryReq::key() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void InsertTcamEntryReq::set_key(ArgT0&& arg0, ArgT... args) {
- 
+
  key_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.InsertTcamEntryReq.key)
 }
@@ -13997,11 +14460,11 @@ inline const std::string& InsertTcamEntryReq::_internal_key() const {
   return key_.Get();
 }
 inline void InsertTcamEntryReq::_internal_set_key(const std::string& value) {
-  
+
   key_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* InsertTcamEntryReq::_internal_mutable_key() {
-  
+
   return key_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* InsertTcamEntryReq::release_key() {
@@ -14010,9 +14473,9 @@ inline std::string* InsertTcamEntryReq::release_key() {
 }
 inline void InsertTcamEntryReq::set_allocated_key(std::string* key) {
   if (key != nullptr) {
-    
+
   } else {
-    
+
   }
   key_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), key,
       GetArenaForAllocation());
@@ -14030,7 +14493,7 @@ inline const std::string& InsertTcamEntryReq::mask() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void InsertTcamEntryReq::set_mask(ArgT0&& arg0, ArgT... args) {
- 
+
  mask_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.InsertTcamEntryReq.mask)
 }
@@ -14043,11 +14506,11 @@ inline const std::string& InsertTcamEntryReq::_internal_mask() const {
   return mask_.Get();
 }
 inline void InsertTcamEntryReq::_internal_set_mask(const std::string& value) {
-  
+
   mask_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* InsertTcamEntryReq::_internal_mutable_mask() {
-  
+
   return mask_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* InsertTcamEntryReq::release_mask() {
@@ -14056,9 +14519,9 @@ inline std::string* InsertTcamEntryReq::release_mask() {
 }
 inline void InsertTcamEntryReq::set_allocated_mask(std::string* mask) {
   if (mask != nullptr) {
-    
+
   } else {
-    
+
   }
   mask_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), mask,
       GetArenaForAllocation());
@@ -14076,7 +14539,7 @@ inline const std::string& InsertTcamEntryReq::value() const {
 template <typename ArgT0, typename... ArgT>
 inline PROTOBUF_ALWAYS_INLINE
 void InsertTcamEntryReq::set_value(ArgT0&& arg0, ArgT... args) {
- 
+
  value_.SetBytes(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
   // @@protoc_insertion_point(field_set:rp4.InsertTcamEntryReq.value)
 }
@@ -14089,11 +14552,11 @@ inline const std::string& InsertTcamEntryReq::_internal_value() const {
   return value_.Get();
 }
 inline void InsertTcamEntryReq::_internal_set_value(const std::string& value) {
-  
+
   value_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
 }
 inline std::string* InsertTcamEntryReq::_internal_mutable_value() {
-  
+
   return value_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
 }
 inline std::string* InsertTcamEntryReq::release_value() {
@@ -14102,9 +14565,9 @@ inline std::string* InsertTcamEntryReq::release_value() {
 }
 inline void InsertTcamEntryReq::set_allocated_value(std::string* value) {
   if (value != nullptr) {
-    
+
   } else {
-    
+
   }
   value_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), value,
       GetArenaForAllocation());
@@ -14123,7 +14586,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertTcamEntryReq::key_byte_len() const {
   return _internal_key_byte_len();
 }
 inline void InsertTcamEntryReq::_internal_set_key_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   key_byte_len_ = value;
 }
 inline void InsertTcamEntryReq::set_key_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14143,7 +14606,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertTcamEntryReq::value_byte_len() const
   return _internal_value_byte_len();
 }
 inline void InsertTcamEntryReq::_internal_set_value_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   value_byte_len_ = value;
 }
 inline void InsertTcamEntryReq::set_value_byte_len(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14167,7 +14630,7 @@ inline ::rp4::Res InsertTcamEntryResp::res() const {
   return _internal_res();
 }
 inline void InsertTcamEntryResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void InsertTcamEntryResp::set_res(::rp4::Res value) {
@@ -14191,7 +14654,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearOldConfigReq::procid() const {
   return _internal_procid();
 }
 inline void ClearOldConfigReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ClearOldConfigReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14211,7 +14674,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearOldConfigReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void ClearOldConfigReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void ClearOldConfigReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14235,7 +14698,7 @@ inline ::rp4::Res ClearOldConfigResp::res() const {
   return _internal_res();
 }
 inline void ClearOldConfigResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearOldConfigResp::set_res(::rp4::Res value) {
@@ -14259,7 +14722,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMissActIdReq::procid() const {
   return _internal_procid();
 }
 inline void SetMissActIdReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void SetMissActIdReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14279,7 +14742,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMissActIdReq::matcherid() const {
   return _internal_matcherid();
 }
 inline void SetMissActIdReq::_internal_set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   matcherid_ = value;
 }
 inline void SetMissActIdReq::set_matcherid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14299,7 +14762,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SetMissActIdReq::miss_act_id() const {
   return _internal_miss_act_id();
 }
 inline void SetMissActIdReq::_internal_set_miss_act_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   miss_act_id_ = value;
 }
 inline void SetMissActIdReq::set_miss_act_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -14323,7 +14786,7 @@ inline ::rp4::Res SetMissActIdResp::res() const {
   return _internal_res();
 }
 inline void SetMissActIdResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void SetMissActIdResp::set_res(::rp4::Res value) {
@@ -14347,7 +14810,7 @@ inline ::rp4::ParameterType Parameter::type() const {
   return _internal_type();
 }
 inline void Parameter::_internal_set_type(::rp4::ParameterType value) {
-  
+
   type_ = value;
 }
 inline void Parameter::set_type(::rp4::ParameterType value) {
@@ -14659,14 +15122,14 @@ inline void ExpTreeNode::unsafe_arena_set_allocated_opt(
   }
   opt_ = opt;
   if (opt) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.ExpTreeNode.opt)
 }
 inline ::rp4::Parameter* ExpTreeNode::release_opt() {
-  
+
   ::rp4::Parameter* temp = opt_;
   opt_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -14682,13 +15145,13 @@ inline ::rp4::Parameter* ExpTreeNode::release_opt() {
 }
 inline ::rp4::Parameter* ExpTreeNode::unsafe_arena_release_opt() {
   // @@protoc_insertion_point(field_release:rp4.ExpTreeNode.opt)
-  
+
   ::rp4::Parameter* temp = opt_;
   opt_ = nullptr;
   return temp;
 }
 inline ::rp4::Parameter* ExpTreeNode::_internal_mutable_opt() {
-  
+
   if (opt_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::Parameter>(GetArenaForAllocation());
     opt_ = p;
@@ -14712,9 +15175,9 @@ inline void ExpTreeNode::set_allocated_opt(::rp4::Parameter* opt) {
       opt = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, opt, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   opt_ = opt;
   // @@protoc_insertion_point(field_set_allocated:rp4.ExpTreeNode.opt)
@@ -14749,14 +15212,14 @@ inline void ExpTreeNode::unsafe_arena_set_allocated_left(
   }
   left_ = left;
   if (left) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.ExpTreeNode.left)
 }
 inline ::rp4::ExpTreeNode* ExpTreeNode::release_left() {
-  
+
   ::rp4::ExpTreeNode* temp = left_;
   left_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -14772,13 +15235,13 @@ inline ::rp4::ExpTreeNode* ExpTreeNode::release_left() {
 }
 inline ::rp4::ExpTreeNode* ExpTreeNode::unsafe_arena_release_left() {
   // @@protoc_insertion_point(field_release:rp4.ExpTreeNode.left)
-  
+
   ::rp4::ExpTreeNode* temp = left_;
   left_ = nullptr;
   return temp;
 }
 inline ::rp4::ExpTreeNode* ExpTreeNode::_internal_mutable_left() {
-  
+
   if (left_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::ExpTreeNode>(GetArenaForAllocation());
     left_ = p;
@@ -14802,9 +15265,9 @@ inline void ExpTreeNode::set_allocated_left(::rp4::ExpTreeNode* left) {
       left = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, left, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   left_ = left;
   // @@protoc_insertion_point(field_set_allocated:rp4.ExpTreeNode.left)
@@ -14839,14 +15302,14 @@ inline void ExpTreeNode::unsafe_arena_set_allocated_right(
   }
   right_ = right;
   if (right) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.ExpTreeNode.right)
 }
 inline ::rp4::ExpTreeNode* ExpTreeNode::release_right() {
-  
+
   ::rp4::ExpTreeNode* temp = right_;
   right_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -14862,13 +15325,13 @@ inline ::rp4::ExpTreeNode* ExpTreeNode::release_right() {
 }
 inline ::rp4::ExpTreeNode* ExpTreeNode::unsafe_arena_release_right() {
   // @@protoc_insertion_point(field_release:rp4.ExpTreeNode.right)
-  
+
   ::rp4::ExpTreeNode* temp = right_;
   right_ = nullptr;
   return temp;
 }
 inline ::rp4::ExpTreeNode* ExpTreeNode::_internal_mutable_right() {
-  
+
   if (right_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::ExpTreeNode>(GetArenaForAllocation());
     right_ = p;
@@ -14892,9 +15355,9 @@ inline void ExpTreeNode::set_allocated_right(::rp4::ExpTreeNode* right) {
       right = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, right, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   right_ = right;
   // @@protoc_insertion_point(field_set_allocated:rp4.ExpTreeNode.right)
@@ -14933,14 +15396,14 @@ inline void Prim::unsafe_arena_set_allocated_lvalue(
   }
   lvalue_ = lvalue;
   if (lvalue) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.Prim.lvalue)
 }
 inline ::rp4::FieldInfo* Prim::release_lvalue() {
-  
+
   ::rp4::FieldInfo* temp = lvalue_;
   lvalue_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -14956,13 +15419,13 @@ inline ::rp4::FieldInfo* Prim::release_lvalue() {
 }
 inline ::rp4::FieldInfo* Prim::unsafe_arena_release_lvalue() {
   // @@protoc_insertion_point(field_release:rp4.Prim.lvalue)
-  
+
   ::rp4::FieldInfo* temp = lvalue_;
   lvalue_ = nullptr;
   return temp;
 }
 inline ::rp4::FieldInfo* Prim::_internal_mutable_lvalue() {
-  
+
   if (lvalue_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::FieldInfo>(GetArenaForAllocation());
     lvalue_ = p;
@@ -14986,9 +15449,9 @@ inline void Prim::set_allocated_lvalue(::rp4::FieldInfo* lvalue) {
       lvalue = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, lvalue, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   lvalue_ = lvalue;
   // @@protoc_insertion_point(field_set_allocated:rp4.Prim.lvalue)
@@ -15023,14 +15486,14 @@ inline void Prim::unsafe_arena_set_allocated_root(
   }
   root_ = root;
   if (root) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.Prim.root)
 }
 inline ::rp4::ExpTreeNode* Prim::release_root() {
-  
+
   ::rp4::ExpTreeNode* temp = root_;
   root_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -15046,13 +15509,13 @@ inline ::rp4::ExpTreeNode* Prim::release_root() {
 }
 inline ::rp4::ExpTreeNode* Prim::unsafe_arena_release_root() {
   // @@protoc_insertion_point(field_release:rp4.Prim.root)
-  
+
   ::rp4::ExpTreeNode* temp = root_;
   root_ = nullptr;
   return temp;
 }
 inline ::rp4::ExpTreeNode* Prim::_internal_mutable_root() {
-  
+
   if (root_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::ExpTreeNode>(GetArenaForAllocation());
     root_ = p;
@@ -15076,9 +15539,9 @@ inline void Prim::set_allocated_root(::rp4::ExpTreeNode* root) {
       root = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, root, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   root_ = root;
   // @@protoc_insertion_point(field_set_allocated:rp4.Prim.root)
@@ -15100,7 +15563,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 Action::paranum() const {
   return _internal_paranum();
 }
 inline void Action::_internal_set_paranum(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   paranum_ = value;
 }
 inline void Action::set_paranum(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15211,7 +15674,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertActionReq::procid() const {
   return _internal_procid();
 }
 inline void InsertActionReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void InsertActionReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15248,14 +15711,14 @@ inline void InsertActionReq::unsafe_arena_set_allocated_action(
   }
   action_ = action;
   if (action) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.InsertActionReq.action)
 }
 inline ::rp4::Action* InsertActionReq::release_action() {
-  
+
   ::rp4::Action* temp = action_;
   action_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -15271,13 +15734,13 @@ inline ::rp4::Action* InsertActionReq::release_action() {
 }
 inline ::rp4::Action* InsertActionReq::unsafe_arena_release_action() {
   // @@protoc_insertion_point(field_release:rp4.InsertActionReq.action)
-  
+
   ::rp4::Action* temp = action_;
   action_ = nullptr;
   return temp;
 }
 inline ::rp4::Action* InsertActionReq::_internal_mutable_action() {
-  
+
   if (action_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::Action>(GetArenaForAllocation());
     action_ = p;
@@ -15301,9 +15764,9 @@ inline void InsertActionReq::set_allocated_action(::rp4::Action* action) {
       action = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, action, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   action_ = action;
   // @@protoc_insertion_point(field_set_allocated:rp4.InsertActionReq.action)
@@ -15321,7 +15784,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 InsertActionReq::actionid() const {
   return _internal_actionid();
 }
 inline void InsertActionReq::_internal_set_actionid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   actionid_ = value;
 }
 inline void InsertActionReq::set_actionid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15345,7 +15808,7 @@ inline ::rp4::Res InsertActionResp::res() const {
   return _internal_res();
 }
 inline void InsertActionResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void InsertActionResp::set_res(::rp4::Res value) {
@@ -15369,7 +15832,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ClearActionReq::procid() const {
   return _internal_procid();
 }
 inline void ClearActionReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void ClearActionReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15393,7 +15856,7 @@ inline ::rp4::Res ClearActionResp::res() const {
   return _internal_res();
 }
 inline void ClearActionResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearActionResp::set_res(::rp4::Res value) {
@@ -15417,7 +15880,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 DelActionReq::procid() const {
   return _internal_procid();
 }
 inline void DelActionReq::_internal_set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   procid_ = value;
 }
 inline void DelActionReq::set_procid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15437,7 +15900,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 DelActionReq::actionid() const {
   return _internal_actionid();
 }
 inline void DelActionReq::_internal_set_actionid(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   actionid_ = value;
 }
 inline void DelActionReq::set_actionid(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15461,7 +15924,7 @@ inline ::rp4::Res DelActionResp::res() const {
   return _internal_res();
 }
 inline void DelActionResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void DelActionResp::set_res(::rp4::Res value) {
@@ -15485,7 +15948,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 SigmoidPoint::input() const {
   return _internal_input();
 }
 inline void SigmoidPoint::_internal_set_input(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   input_ = value;
 }
 inline void SigmoidPoint::set_input(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15505,7 +15968,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 SigmoidPoint::value() const {
   return _internal_value();
 }
 inline void SigmoidPoint::_internal_set_value(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   value_ = value;
 }
 inline void SigmoidPoint::set_value(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15569,7 +16032,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 LoadSigmoidTableReq::value_bitwidth() cons
   return _internal_value_bitwidth();
 }
 inline void LoadSigmoidTableReq::_internal_set_value_bitwidth(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   value_bitwidth_ = value;
 }
 inline void LoadSigmoidTableReq::set_value_bitwidth(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15589,7 +16052,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 LoadSigmoidTableReq::inputmultiplier() co
   return _internal_inputmultiplier();
 }
 inline void LoadSigmoidTableReq::_internal_set_inputmultiplier(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   inputmultiplier_ = value;
 }
 inline void LoadSigmoidTableReq::set_inputmultiplier(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15613,7 +16076,7 @@ inline ::rp4::Res LoadSigmoidTableResp::res() const {
   return _internal_res();
 }
 inline void LoadSigmoidTableResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void LoadSigmoidTableResp::set_res(::rp4::Res value) {
@@ -15641,7 +16104,7 @@ inline ::rp4::Res ClearSigmoidTableResp::res() const {
   return _internal_res();
 }
 inline void ClearSigmoidTableResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearSigmoidTableResp::set_res(::rp4::Res value) {
@@ -15665,7 +16128,7 @@ inline ::PROTOBUF_NAMESPACE_ID::int32 ExpPoint::input() const {
   return _internal_input();
 }
 inline void ExpPoint::_internal_set_input(::PROTOBUF_NAMESPACE_ID::int32 value) {
-  
+
   input_ = value;
 }
 inline void ExpPoint::set_input(::PROTOBUF_NAMESPACE_ID::int32 value) {
@@ -15685,7 +16148,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 ExpPoint::value() const {
   return _internal_value();
 }
 inline void ExpPoint::_internal_set_value(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   value_ = value;
 }
 inline void ExpPoint::set_value(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15749,7 +16212,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 LoadExpTableReq::inputmultiplier() const 
   return _internal_inputmultiplier();
 }
 inline void LoadExpTableReq::_internal_set_inputmultiplier(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   inputmultiplier_ = value;
 }
 inline void LoadExpTableReq::set_inputmultiplier(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15769,7 +16232,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 LoadExpTableReq::valuescale() const {
   return _internal_valuescale();
 }
 inline void LoadExpTableReq::_internal_set_valuescale(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   valuescale_ = value;
 }
 inline void LoadExpTableReq::set_valuescale(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15793,7 +16256,7 @@ inline ::rp4::Res LoadExpTableResp::res() const {
   return _internal_res();
 }
 inline void LoadExpTableResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void LoadExpTableResp::set_res(::rp4::Res value) {
@@ -15821,7 +16284,7 @@ inline ::rp4::Res ClearExpTableResp::res() const {
   return _internal_res();
 }
 inline void ClearExpTableResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearExpTableResp::set_res(::rp4::Res value) {
@@ -15845,7 +16308,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::contextid() const
   return _internal_contextid();
 }
 inline void NeuronPrimitiveContext::_internal_set_contextid(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   contextid_ = value;
 }
 inline void NeuronPrimitiveContext::set_contextid(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15865,7 +16328,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::numinputs() const
   return _internal_numinputs();
 }
 inline void NeuronPrimitiveContext::_internal_set_numinputs(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   numinputs_ = value;
 }
 inline void NeuronPrimitiveContext::set_numinputs(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15885,7 +16348,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::numneurons() cons
   return _internal_numneurons();
 }
 inline void NeuronPrimitiveContext::_internal_set_numneurons(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   numneurons_ = value;
 }
 inline void NeuronPrimitiveContext::set_numneurons(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15905,7 +16368,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::inputbitwidth() c
   return _internal_inputbitwidth();
 }
 inline void NeuronPrimitiveContext::_internal_set_inputbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   inputbitwidth_ = value;
 }
 inline void NeuronPrimitiveContext::set_inputbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15925,7 +16388,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::outputbitwidth() 
   return _internal_outputbitwidth();
 }
 inline void NeuronPrimitiveContext::_internal_set_outputbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   outputbitwidth_ = value;
 }
 inline void NeuronPrimitiveContext::set_outputbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15945,7 +16408,7 @@ inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::outputshift() con
   return _internal_outputshift();
 }
 inline void NeuronPrimitiveContext::_internal_set_outputshift(::PROTOBUF_NAMESPACE_ID::uint32 value) {
-  
+
   outputshift_ = value;
 }
 inline void NeuronPrimitiveContext::set_outputshift(::PROTOBUF_NAMESPACE_ID::uint32 value) {
@@ -15965,7 +16428,7 @@ inline bool NeuronPrimitiveContext::inputsaresigned() const {
   return _internal_inputsaresigned();
 }
 inline void NeuronPrimitiveContext::_internal_set_inputsaresigned(bool value) {
-  
+
   inputsaresigned_ = value;
 }
 inline void NeuronPrimitiveContext::set_inputsaresigned(bool value) {
@@ -15985,7 +16448,7 @@ inline bool NeuronPrimitiveContext::weightsaresigned() const {
   return _internal_weightsaresigned();
 }
 inline void NeuronPrimitiveContext::_internal_set_weightsaresigned(bool value) {
-  
+
   weightsaresigned_ = value;
 }
 inline void NeuronPrimitiveContext::set_weightsaresigned(bool value) {
@@ -16040,7 +16503,7 @@ NeuronPrimitiveContext::mutable_weights() {
   return _internal_mutable_weights();
 }
 
-// repeated sint32 biases = 10;
+// repeated sint64 biases = 10;
 inline int NeuronPrimitiveContext::_internal_biases_size() const {
   return biases_.size();
 }
@@ -16050,38 +16513,38 @@ inline int NeuronPrimitiveContext::biases_size() const {
 inline void NeuronPrimitiveContext::clear_biases() {
   biases_.Clear();
 }
-inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::_internal_biases(int index) const {
+inline ::PROTOBUF_NAMESPACE_ID::int64 NeuronPrimitiveContext::_internal_biases(int index) const {
   return biases_.Get(index);
 }
-inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::biases(int index) const {
+inline ::PROTOBUF_NAMESPACE_ID::int64 NeuronPrimitiveContext::biases(int index) const {
   // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.biases)
   return _internal_biases(index);
 }
-inline void NeuronPrimitiveContext::set_biases(int index, ::PROTOBUF_NAMESPACE_ID::int32 value) {
+inline void NeuronPrimitiveContext::set_biases(int index, ::PROTOBUF_NAMESPACE_ID::int64 value) {
   biases_.Set(index, value);
   // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.biases)
 }
-inline void NeuronPrimitiveContext::_internal_add_biases(::PROTOBUF_NAMESPACE_ID::int32 value) {
+inline void NeuronPrimitiveContext::_internal_add_biases(::PROTOBUF_NAMESPACE_ID::int64 value) {
   biases_.Add(value);
 }
-inline void NeuronPrimitiveContext::add_biases(::PROTOBUF_NAMESPACE_ID::int32 value) {
+inline void NeuronPrimitiveContext::add_biases(::PROTOBUF_NAMESPACE_ID::int64 value) {
   _internal_add_biases(value);
   // @@protoc_insertion_point(field_add:rp4.NeuronPrimitiveContext.biases)
 }
-inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >&
 NeuronPrimitiveContext::_internal_biases() const {
   return biases_;
 }
-inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >&
 NeuronPrimitiveContext::biases() const {
   // @@protoc_insertion_point(field_list:rp4.NeuronPrimitiveContext.biases)
   return _internal_biases();
 }
-inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >*
 NeuronPrimitiveContext::_internal_mutable_biases() {
   return &biases_;
 }
-inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int64 >*
 NeuronPrimitiveContext::mutable_biases() {
   // @@protoc_insertion_point(field_mutable_list:rp4.NeuronPrimitiveContext.biases)
   return _internal_mutable_biases();
@@ -16099,12 +16562,199 @@ inline ::rp4::ActivationFunction NeuronPrimitiveContext::activation() const {
   return _internal_activation();
 }
 inline void NeuronPrimitiveContext::_internal_set_activation(::rp4::ActivationFunction value) {
-  
+
   activation_ = value;
 }
 inline void NeuronPrimitiveContext::set_activation(::rp4::ActivationFunction value) {
   _internal_set_activation(value);
   // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.activation)
+}
+
+// bool powerOfTwoWeights = 12;
+inline void NeuronPrimitiveContext::clear_poweroftwoweights() {
+  poweroftwoweights_ = false;
+}
+inline bool NeuronPrimitiveContext::_internal_poweroftwoweights() const {
+  return poweroftwoweights_;
+}
+inline bool NeuronPrimitiveContext::poweroftwoweights() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.powerOfTwoWeights)
+  return _internal_poweroftwoweights();
+}
+inline void NeuronPrimitiveContext::_internal_set_poweroftwoweights(bool value) {
+
+  poweroftwoweights_ = value;
+}
+inline void NeuronPrimitiveContext::set_poweroftwoweights(bool value) {
+  _internal_set_poweroftwoweights(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.powerOfTwoWeights)
+}
+
+// repeated sint32 inputScaleExponents = 13;
+inline int NeuronPrimitiveContext::_internal_inputscaleexponents_size() const {
+  return inputscaleexponents_.size();
+}
+inline int NeuronPrimitiveContext::inputscaleexponents_size() const {
+  return _internal_inputscaleexponents_size();
+}
+inline void NeuronPrimitiveContext::clear_inputscaleexponents() {
+  inputscaleexponents_.Clear();
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::_internal_inputscaleexponents(int index) const {
+  return inputscaleexponents_.Get(index);
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::inputscaleexponents(int index) const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.inputScaleExponents)
+  return _internal_inputscaleexponents(index);
+}
+inline void NeuronPrimitiveContext::set_inputscaleexponents(int index, ::PROTOBUF_NAMESPACE_ID::int32 value) {
+  inputscaleexponents_.Set(index, value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.inputScaleExponents)
+}
+inline void NeuronPrimitiveContext::_internal_add_inputscaleexponents(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  inputscaleexponents_.Add(value);
+}
+inline void NeuronPrimitiveContext::add_inputscaleexponents(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_add_inputscaleexponents(value);
+  // @@protoc_insertion_point(field_add:rp4.NeuronPrimitiveContext.inputScaleExponents)
+}
+inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+NeuronPrimitiveContext::_internal_inputscaleexponents() const {
+  return inputscaleexponents_;
+}
+inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+NeuronPrimitiveContext::inputscaleexponents() const {
+  // @@protoc_insertion_point(field_list:rp4.NeuronPrimitiveContext.inputScaleExponents)
+  return _internal_inputscaleexponents();
+}
+inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+NeuronPrimitiveContext::_internal_mutable_inputscaleexponents() {
+  return &inputscaleexponents_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+NeuronPrimitiveContext::mutable_inputscaleexponents() {
+  // @@protoc_insertion_point(field_mutable_list:rp4.NeuronPrimitiveContext.inputScaleExponents)
+  return _internal_mutable_inputscaleexponents();
+}
+
+// sint32 accumulatorScaleExponent = 14;
+inline void NeuronPrimitiveContext::clear_accumulatorscaleexponent() {
+  accumulatorscaleexponent_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::_internal_accumulatorscaleexponent() const {
+  return accumulatorscaleexponent_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::accumulatorscaleexponent() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.accumulatorScaleExponent)
+  return _internal_accumulatorscaleexponent();
+}
+inline void NeuronPrimitiveContext::_internal_set_accumulatorscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value) {
+
+  accumulatorscaleexponent_ = value;
+}
+inline void NeuronPrimitiveContext::set_accumulatorscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_accumulatorscaleexponent(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.accumulatorScaleExponent)
+}
+
+// uint32 accumulatorBitwidth = 15;
+inline void NeuronPrimitiveContext::clear_accumulatorbitwidth() {
+  accumulatorbitwidth_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_accumulatorbitwidth() const {
+  return accumulatorbitwidth_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::accumulatorbitwidth() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.accumulatorBitwidth)
+  return _internal_accumulatorbitwidth();
+}
+inline void NeuronPrimitiveContext::_internal_set_accumulatorbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  accumulatorbitwidth_ = value;
+}
+inline void NeuronPrimitiveContext::set_accumulatorbitwidth(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_accumulatorbitwidth(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.accumulatorBitwidth)
+}
+
+// sint32 outputScaleExponent = 16;
+inline void NeuronPrimitiveContext::clear_outputscaleexponent() {
+  outputscaleexponent_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::_internal_outputscaleexponent() const {
+  return outputscaleexponent_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NeuronPrimitiveContext::outputscaleexponent() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.outputScaleExponent)
+  return _internal_outputscaleexponent();
+}
+inline void NeuronPrimitiveContext::_internal_set_outputscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value) {
+
+  outputscaleexponent_ = value;
+}
+inline void NeuronPrimitiveContext::set_outputscaleexponent(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_outputscaleexponent(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.outputScaleExponent)
+}
+
+// bool nearestEvenRounding = 17;
+inline void NeuronPrimitiveContext::clear_nearestevenrounding() {
+  nearestevenrounding_ = false;
+}
+inline bool NeuronPrimitiveContext::_internal_nearestevenrounding() const {
+  return nearestevenrounding_;
+}
+inline bool NeuronPrimitiveContext::nearestevenrounding() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.nearestEvenRounding)
+  return _internal_nearestevenrounding();
+}
+inline void NeuronPrimitiveContext::_internal_set_nearestevenrounding(bool value) {
+
+  nearestevenrounding_ = value;
+}
+inline void NeuronPrimitiveContext::set_nearestevenrounding(bool value) {
+  _internal_set_nearestevenrounding(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.nearestEvenRounding)
+}
+
+// bool saturatingArithmetic = 18;
+inline void NeuronPrimitiveContext::clear_saturatingarithmetic() {
+  saturatingarithmetic_ = false;
+}
+inline bool NeuronPrimitiveContext::_internal_saturatingarithmetic() const {
+  return saturatingarithmetic_;
+}
+inline bool NeuronPrimitiveContext::saturatingarithmetic() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.saturatingArithmetic)
+  return _internal_saturatingarithmetic();
+}
+inline void NeuronPrimitiveContext::_internal_set_saturatingarithmetic(bool value) {
+
+  saturatingarithmetic_ = value;
+}
+inline void NeuronPrimitiveContext::set_saturatingarithmetic(bool value) {
+  _internal_set_saturatingarithmetic(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.saturatingArithmetic)
+}
+
+// .rp4.ClassificationFunction classification = 19;
+inline void NeuronPrimitiveContext::clear_classification() {
+  classification_ = 0;
+}
+inline ::rp4::ClassificationFunction NeuronPrimitiveContext::_internal_classification() const {
+  return static_cast< ::rp4::ClassificationFunction >(classification_);
+}
+inline ::rp4::ClassificationFunction NeuronPrimitiveContext::classification() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.classification)
+  return _internal_classification();
+}
+inline void NeuronPrimitiveContext::_internal_set_classification(::rp4::ClassificationFunction value) {
+
+  classification_ = value;
+}
+inline void NeuronPrimitiveContext::set_classification(::rp4::ClassificationFunction value) {
+  _internal_set_classification(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.classification)
 }
 
 // -------------------------------------------------------------------
@@ -16140,14 +16790,14 @@ inline void LoadNeuronPrimitiveContextReq::unsafe_arena_set_allocated_context(
   }
   context_ = context;
   if (context) {
-    
+
   } else {
-    
+
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:rp4.LoadNeuronPrimitiveContextReq.context)
 }
 inline ::rp4::NeuronPrimitiveContext* LoadNeuronPrimitiveContextReq::release_context() {
-  
+
   ::rp4::NeuronPrimitiveContext* temp = context_;
   context_ = nullptr;
 #ifdef PROTOBUF_FORCE_COPY_IN_RELEASE
@@ -16163,13 +16813,13 @@ inline ::rp4::NeuronPrimitiveContext* LoadNeuronPrimitiveContextReq::release_con
 }
 inline ::rp4::NeuronPrimitiveContext* LoadNeuronPrimitiveContextReq::unsafe_arena_release_context() {
   // @@protoc_insertion_point(field_release:rp4.LoadNeuronPrimitiveContextReq.context)
-  
+
   ::rp4::NeuronPrimitiveContext* temp = context_;
   context_ = nullptr;
   return temp;
 }
 inline ::rp4::NeuronPrimitiveContext* LoadNeuronPrimitiveContextReq::_internal_mutable_context() {
-  
+
   if (context_ == nullptr) {
     auto* p = CreateMaybeMessage<::rp4::NeuronPrimitiveContext>(GetArenaForAllocation());
     context_ = p;
@@ -16193,9 +16843,9 @@ inline void LoadNeuronPrimitiveContextReq::set_allocated_context(::rp4::NeuronPr
       context = ::PROTOBUF_NAMESPACE_ID::internal::GetOwnedMessage(
           message_arena, context, submessage_arena);
     }
-    
+
   } else {
-    
+
   }
   context_ = context;
   // @@protoc_insertion_point(field_set_allocated:rp4.LoadNeuronPrimitiveContextReq.context)
@@ -16217,7 +16867,7 @@ inline ::rp4::Res LoadNeuronPrimitiveContextResp::res() const {
   return _internal_res();
 }
 inline void LoadNeuronPrimitiveContextResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void LoadNeuronPrimitiveContextResp::set_res(::rp4::Res value) {
@@ -16245,7 +16895,7 @@ inline ::rp4::Res ClearNeuronPrimitiveContextsResp::res() const {
   return _internal_res();
 }
 inline void ClearNeuronPrimitiveContextsResp::_internal_set_res(::rp4::Res value) {
-  
+
   res_ = value;
 }
 inline void ClearNeuronPrimitiveContextsResp::set_res(::rp4::Res value) {
@@ -16253,9 +16903,154 @@ inline void ClearNeuronPrimitiveContextsResp::set_res(::rp4::Res value) {
   // @@protoc_insertion_point(field_set:rp4.ClearNeuronPrimitiveContextsResp.res)
 }
 
+// -------------------------------------------------------------------
+
+// RunQuantizedModelReq
+
+// repeated sint32 features = 1;
+inline int RunQuantizedModelReq::_internal_features_size() const {
+  return features_.size();
+}
+inline int RunQuantizedModelReq::features_size() const {
+  return _internal_features_size();
+}
+inline void RunQuantizedModelReq::clear_features() {
+  features_.Clear();
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 RunQuantizedModelReq::_internal_features(int index) const {
+  return features_.Get(index);
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 RunQuantizedModelReq::features(int index) const {
+  // @@protoc_insertion_point(field_get:rp4.RunQuantizedModelReq.features)
+  return _internal_features(index);
+}
+inline void RunQuantizedModelReq::set_features(int index, ::PROTOBUF_NAMESPACE_ID::int32 value) {
+  features_.Set(index, value);
+  // @@protoc_insertion_point(field_set:rp4.RunQuantizedModelReq.features)
+}
+inline void RunQuantizedModelReq::_internal_add_features(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  features_.Add(value);
+}
+inline void RunQuantizedModelReq::add_features(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_add_features(value);
+  // @@protoc_insertion_point(field_add:rp4.RunQuantizedModelReq.features)
+}
+inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+RunQuantizedModelReq::_internal_features() const {
+  return features_;
+}
+inline const ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >&
+RunQuantizedModelReq::features() const {
+  // @@protoc_insertion_point(field_list:rp4.RunQuantizedModelReq.features)
+  return _internal_features();
+}
+inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+RunQuantizedModelReq::_internal_mutable_features() {
+  return &features_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::RepeatedField< ::PROTOBUF_NAMESPACE_ID::int32 >*
+RunQuantizedModelReq::mutable_features() {
+  // @@protoc_insertion_point(field_mutable_list:rp4.RunQuantizedModelReq.features)
+  return _internal_mutable_features();
+}
+
+// -------------------------------------------------------------------
+
+// RunQuantizedModelResp
+
+// .rp4.Res res = 1;
+inline void RunQuantizedModelResp::clear_res() {
+  res_ = 0;
+}
+inline ::rp4::Res RunQuantizedModelResp::_internal_res() const {
+  return static_cast< ::rp4::Res >(res_);
+}
+inline ::rp4::Res RunQuantizedModelResp::res() const {
+  // @@protoc_insertion_point(field_get:rp4.RunQuantizedModelResp.res)
+  return _internal_res();
+}
+inline void RunQuantizedModelResp::_internal_set_res(::rp4::Res value) {
+
+  res_ = value;
+}
+inline void RunQuantizedModelResp::set_res(::rp4::Res value) {
+  _internal_set_res(value);
+  // @@protoc_insertion_point(field_set:rp4.RunQuantizedModelResp.res)
+}
+
+// uint32 prediction = 2;
+inline void RunQuantizedModelResp::clear_prediction() {
+  prediction_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 RunQuantizedModelResp::_internal_prediction() const {
+  return prediction_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 RunQuantizedModelResp::prediction() const {
+  // @@protoc_insertion_point(field_get:rp4.RunQuantizedModelResp.prediction)
+  return _internal_prediction();
+}
+inline void RunQuantizedModelResp::_internal_set_prediction(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  prediction_ = value;
+}
+inline void RunQuantizedModelResp::set_prediction(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_prediction(value);
+  // @@protoc_insertion_point(field_set:rp4.RunQuantizedModelResp.prediction)
+}
+
+// string error = 3;
+inline void RunQuantizedModelResp::clear_error() {
+  error_.ClearToEmpty();
+}
+inline const std::string& RunQuantizedModelResp::error() const {
+  // @@protoc_insertion_point(field_get:rp4.RunQuantizedModelResp.error)
+  return _internal_error();
+}
+template <typename ArgT0, typename... ArgT>
+inline PROTOBUF_ALWAYS_INLINE
+void RunQuantizedModelResp::set_error(ArgT0&& arg0, ArgT... args) {
+
+ error_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, static_cast<ArgT0 &&>(arg0), args..., GetArenaForAllocation());
+  // @@protoc_insertion_point(field_set:rp4.RunQuantizedModelResp.error)
+}
+inline std::string* RunQuantizedModelResp::mutable_error() {
+  std::string* _s = _internal_mutable_error();
+  // @@protoc_insertion_point(field_mutable:rp4.RunQuantizedModelResp.error)
+  return _s;
+}
+inline const std::string& RunQuantizedModelResp::_internal_error() const {
+  return error_.Get();
+}
+inline void RunQuantizedModelResp::_internal_set_error(const std::string& value) {
+
+  error_.Set(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, value, GetArenaForAllocation());
+}
+inline std::string* RunQuantizedModelResp::_internal_mutable_error() {
+
+  return error_.Mutable(::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr::EmptyDefault{}, GetArenaForAllocation());
+}
+inline std::string* RunQuantizedModelResp::release_error() {
+  // @@protoc_insertion_point(field_release:rp4.RunQuantizedModelResp.error)
+  return error_.Release(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArenaForAllocation());
+}
+inline void RunQuantizedModelResp::set_allocated_error(std::string* error) {
+  if (error != nullptr) {
+
+  } else {
+
+  }
+  error_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), error,
+      GetArenaForAllocation());
+  // @@protoc_insertion_point(field_set_allocated:rp4.RunQuantizedModelResp.error)
+}
+
 #ifdef __GNUC__
   #pragma GCC diagnostic pop
 #endif  // __GNUC__
+// -------------------------------------------------------------------
+
+// -------------------------------------------------------------------
+
 // -------------------------------------------------------------------
 
 // -------------------------------------------------------------------
@@ -16434,6 +17229,11 @@ template <> struct is_proto_enum< ::rp4::ActivationFunction> : ::std::true_type 
 template <>
 inline const EnumDescriptor* GetEnumDescriptor< ::rp4::ActivationFunction>() {
   return ::rp4::ActivationFunction_descriptor();
+}
+template <> struct is_proto_enum< ::rp4::ClassificationFunction> : ::std::true_type {};
+template <>
+inline const EnumDescriptor* GetEnumDescriptor< ::rp4::ClassificationFunction>() {
+  return ::rp4::ClassificationFunction_descriptor();
 }
 
 PROTOBUF_NAMESPACE_CLOSE

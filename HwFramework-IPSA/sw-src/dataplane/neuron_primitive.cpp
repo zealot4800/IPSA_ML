@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 #include <sstream>
+#include <stdexcept>
 
 namespace {
 
@@ -150,6 +151,44 @@ uint64_t clamp_to_width(int64_t value, uint32_t bitwidth) {
     int64_t max_value = static_cast<int64_t>(mask_for_width(bitwidth));
     int64_t clamped = std::min<int64_t>(std::max<int64_t>(value, min_value), max_value);
     return static_cast<uint64_t>(clamped);
+}
+
+int64_t saturate_signed(__int128 value, uint32_t bitwidth) {
+    if (bitwidth < 2 || bitwidth > 63) {
+        throw std::runtime_error("signed saturation width must be in [2, 63]");
+    }
+    const __int128 minimum = -(__int128{1} << (bitwidth - 1));
+    const __int128 maximum = (__int128{1} << (bitwidth - 1)) - 1;
+    if (value < minimum) return static_cast<int64_t>(minimum);
+    if (value > maximum) return static_cast<int64_t>(maximum);
+    return static_cast<int64_t>(value);
+}
+
+int64_t requantize_nearest_even(int64_t value, int32_t source_exponent,
+                                int32_t target_exponent, uint32_t bitwidth) {
+    const int64_t shift = static_cast<int64_t>(target_exponent) - source_exponent;
+    __int128 result = value;
+    if (shift > 0) {
+        if (shift >= 127) return 0;
+        const __int128 magnitude = result < 0 ? -result : result;
+        const __int128 quotient = magnitude >> shift;
+        const __int128 remainder = magnitude - (quotient << shift);
+        const __int128 half = __int128{1} << (shift - 1);
+        const bool increment = remainder > half || (remainder == half && (quotient & 1) != 0);
+        result = quotient + (increment ? 1 : 0);
+        if (value < 0) result = -result;
+    } else if (shift < 0) {
+        if (-shift >= 127) {
+            return saturate_signed(value < 0 ? -(__int128{1} << 126) : (__int128{1} << 126), bitwidth);
+        }
+        result <<= -shift;
+    }
+    return saturate_signed(result, bitwidth);
+}
+
+uint64_t signed_bits(int64_t value, uint32_t bitwidth) {
+    if (bitwidth >= 64) return static_cast<uint64_t>(value);
+    return static_cast<uint64_t>(value) & ((uint64_t{1} << bitwidth) - 1);
 }
 
 uint64_t rescale_value(uint64_t value, uint32_t from_width, uint32_t to_width) {
@@ -371,6 +410,29 @@ bool NeuronPrimitiveManager::upsert_context(const NeuronPrimitiveContext& ctx) {
                    << ctx.num_neurons << " but got " << ctx.biases.size();
         return false;
     }
+    if (ctx.power_of_two_weights) {
+        if (ctx.input_scale_exponents.size() != ctx.num_inputs) {
+            LOG(ERROR) << "Neuron primitive: input scale count mismatch.";
+            return false;
+        }
+        if (ctx.input_bitwidth != 16 || ctx.accumulator_bitwidth < 2 ||
+            ctx.accumulator_bitwidth > 63 || !ctx.nearest_even_rounding ||
+            !ctx.saturating_arithmetic) {
+            LOG(ERROR) << "Neuron primitive: unsupported integer numerical contract.";
+            return false;
+        }
+        for (const auto code : ctx.weights) {
+            if (code < 0 || code > 22) {
+                LOG(ERROR) << "Neuron primitive: invalid pow2 weight code " << code;
+                return false;
+            }
+        }
+        if (ctx.classification != ClassificationFunction::NONE &&
+            ctx.activation != ActivationFunction::NONE) {
+            LOG(ERROR) << "Neuron primitive: classification requires identity activation.";
+            return false;
+        }
+    }
 
     std::lock_guard<std::mutex> lock(mutex_);
     contexts_[ctx.context_id] = ctx;
@@ -401,7 +463,63 @@ Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& fea
         LOG(ERROR) << "Neuron primitive: invalid context dimensions.";
         return make_zero_data(32);
     }
-    const uint32_t out_width = kFixedPointBitwidth;
+    const uint32_t out_width = ctx.output_bitwidth == 0 ? kFixedPointBitwidth : ctx.output_bitwidth;
+    if (ctx.power_of_two_weights) {
+        std::vector<int32_t> input_vector;
+        if (!decode_value_vector(features, ctx.input_bitwidth, ctx.num_inputs,
+                                 true, input_vector)) {
+            return make_zero_data(ctx.num_neurons * out_width);
+        }
+        std::vector<int64_t> accumulators(ctx.num_neurons, 0);
+        for (uint32_t neuron = 0; neuron < ctx.num_neurons; ++neuron) {
+            __int128 accumulator = ctx.biases[neuron];
+            for (uint32_t input = 0; input < ctx.num_inputs; ++input) {
+                const int32_t code = ctx.weights[neuron * ctx.num_inputs + input];
+                if (code == 0) continue;
+                const int32_t weight_exponent = code <= 11 ? code - 9 : code - 20;
+                const int64_t shift = static_cast<int64_t>(ctx.input_scale_exponents[input]) +
+                                      weight_exponent - ctx.accumulator_scale_exponent;
+                if (shift < 0 || shift > 62) {
+                    LOG(ERROR) << "Neuron primitive: unsafe product alignment shift " << shift;
+                    return make_zero_data(ctx.num_neurons * out_width);
+                }
+                __int128 term = static_cast<__int128>(input_vector[input]) << shift;
+                accumulator += code <= 11 ? term : -term;
+            }
+            accumulators[neuron] = saturate_signed(accumulator, ctx.accumulator_bitwidth);
+        }
+
+        if (ctx.classification != ClassificationFunction::NONE) {
+            uint64_t prediction = 0;
+            if (ctx.classification == ClassificationFunction::BINARY_THRESHOLD) {
+                if (accumulators.size() != 1) {
+                    LOG(ERROR) << "Neuron primitive: binary threshold requires one logit.";
+                    return make_zero_data(out_width);
+                }
+                prediction = accumulators[0] >= 0 ? 1 : 0;
+            } else {
+                for (uint32_t index = 1; index < accumulators.size(); ++index) {
+                    if (accumulators[index] > accumulators[prediction]) prediction = index;
+                }
+            }
+            return pack_unsigned_values({prediction}, out_width);
+        }
+
+        std::vector<uint64_t> encoded_outputs;
+        encoded_outputs.reserve(ctx.num_neurons);
+        for (auto value : accumulators) {
+            if (ctx.activation == ActivationFunction::RELU) {
+                value = std::max<int64_t>(value, 0);
+                value = requantize_nearest_even(value, ctx.accumulator_scale_exponent,
+                                                ctx.output_scale_exponent, out_width);
+            } else if (ctx.activation != ActivationFunction::NONE) {
+                LOG(ERROR) << "Neuron primitive: unsupported exported-model activation.";
+                return make_zero_data(ctx.num_neurons * out_width);
+            }
+            encoded_outputs.push_back(signed_bits(value, out_width));
+        }
+        return pack_unsigned_values(encoded_outputs, out_width);
+    }
     if (ctx.output_bitwidth != kFixedPointBitwidth && ctx.output_bitwidth != 0) {
         LOG(WARNING) << "Neuron primitive: forcing output bitwidth to "
                      << kFixedPointBitwidth << " bits instead of "

@@ -1,121 +1,53 @@
 # SwFramework
 
-SwFramework trains an MLP on the preprocessed pickle datasets under
-`SwFramework/dataset`.
+## Configuration
 
-## Workflow
+Configuration is split by responsibility:
 
-All runtime settings are controlled from:
+- `config/defaults.yaml`: shared paths, partition policy, preprocessing, training, pruning, QAT, numerical, selection, output, and runtime settings.
+- `config/datasets/cicids.yaml`, `darknet.yaml`, and `qos.yaml`: dataset paths, task, features, target, exclusions, and label mapping.
+- `config/target.yaml`: provisional software hardware-approximation capacity and timing parameters.
+- `config/software_primitives.json`: versioned primitive definitions; it is not duplicated in YAML.
 
-```text
-SwFramework/config/config.yaml
-```
+`defaults.yaml` lists the dataset profiles to run. For each task the loader recursively applies shared defaults, then the dataset profile, then the selected target profile. Mappings merge recursively and lists replace earlier lists completely. Unknown or misplaced keys are rejected. Relative paths are resolved from `SwFramework/`; absolute user paths are accepted.
 
-Run the framework with no command-line arguments:
+The supplied values preserve the mandatory training → structural pruning → fine-tuning → integer-aware power-of-two QAT → primitive execution → resource-aware selection → export workflow. Existing train, validation, and held-out test Parquet partitions are preserved. No stage-skipping setting is provided.
 
-```bash
-python3 SwFramework/main.py
-```
-
-## Main Config Fields
-
-```yaml
-mode: train
-```
-
-Supported modes:
-
-- `list`: print available dataset folders and `p` views.
-- `inspect`: read the configured dataset and print shape, columns, labels, and sample rows.
-- `train`: train the MLP on the configured dataset.
-- `export_manifest`: export the saved `.keras` model to the JSON format consumed by `MlCompiler`.
-
-Dataset selection:
-
-```yaml
-dataset:
-  name: CIC-IDS-2018-PCAPS1-f10
-  packet_view: 1
-```
-
-This reads:
-
-```text
-SwFramework/dataset/CIC-IDS-2018-PCAPS1-f10/dataset_df_p1.pkl
-```
-
-Training settings:
-
-```yaml
-training:
-  epochs: 10
-  batch_size: 64
-  validation_split: 0.2
-  hidden_layers:
-    - units: 64
-      activation: relu
-      dropout: 0.2
-    - units: 32
-      activation: relu
-      dropout: 0.2
-```
-
-## Dataset Columns
-
-The target column is `Label`.
-
-The configured metadata columns are dropped from MLP inputs:
-
-```yaml
-drop_columns:
-  - Label
-  - Flow ID
-  - Window
-  - Phase
-  - Packet
-```
-
-## Dependencies
-
-Install dependencies before training:
+Run all configured tasks:
 
 ```bash
 python3 -m pip install -r SwFramework/requirements.txt
-```
-
-TensorFlow is required only for `mode: train`.
-
-## Export For Hardware
-
-After training, set:
-
-```yaml
-mode: export_manifest
-```
-
-Then run:
-
-```bash
 python3 SwFramework/main.py
 ```
 
-For the default config this writes:
+Set `mode` in `defaults.yaml` to `list` to show partition sizes or `inspect` to show schemas without training.
+
+## Outputs and inference
+
+New packages use `outputs/<dataset>/<run_id>/`. A UTC timestamp plus a short random suffix is generated when `output.run_id` is null, preventing accidental overwrite. Existing models and results are not renamed.
+
+Each selected package contains:
 
 ```text
-SwFramework/saved_models/manifests/CIC-IDS-2018-PCAPS1-f10_p1_mlp_manifest.json
+graph.json
+params.npz
+preprocess.json
+primitives.json
+config.yaml
 ```
 
-Pass that manifest into the hardware compiler:
+`graph.json` plus `params.npz` is the final optimized model representation, so a duplicate `model.keras` parameter copy is intentionally not written. Architecture, class mapping, optimization provenance, numerical semantics, and analytical target costs live inside the package instead of its filenames.
 
-```bash
-HwFramework-IPSA/build/bin/ml_compiler \
-  SwFramework/saved_models/manifests/CIC-IDS-2018-PCAPS1-f10_p1_mlp_manifest.json \
-  HwFramework-IPSA/sw-src/tables
+```python
+import sys
+sys.path.insert(0, "SwFramework/src")
+
+from infer import predict
+
+labels = predict("SwFramework/outputs/darknet/<run_id>", records)
+labels, probabilities = predict(
+    "SwFramework/outputs/darknet/<run_id>", records, probabilities=True
+)
 ```
 
-That updates:
-
-```text
-HwFramework-IPSA/sw-src/tables/metadata_context.json
-HwFramework-IPSA/sw-src/tables/processor.json
-```
+`records` is a pandas DataFrame or list of dictionaries containing the configured source features. Probabilities are computed on the host; dataplane decisions use the exported integer logits.

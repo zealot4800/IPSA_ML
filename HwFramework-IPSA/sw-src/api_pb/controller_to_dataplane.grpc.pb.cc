@@ -48,6 +48,7 @@ static const char* CfgService_method_names[] = {
   "/rp4.CfgService/clearExpTable",
   "/rp4.CfgService/loadNeuronPrimitiveContext",
   "/rp4.CfgService/clearNeuronPrimitiveContexts",
+  "/rp4.CfgService/runQuantizedModel",
 };
 
 std::unique_ptr< CfgService::Stub> CfgService::NewStub(const std::shared_ptr< ::grpc::ChannelInterface>& channel, const ::grpc::StubOptions& options) {
@@ -83,6 +84,7 @@ CfgService::Stub::Stub(const std::shared_ptr< ::grpc::ChannelInterface>& channel
   , rpcmethod_clearExpTable_(CfgService_method_names[23], options.suffix_for_stats(),::grpc::internal::RpcMethod::NORMAL_RPC, channel)
   , rpcmethod_loadNeuronPrimitiveContext_(CfgService_method_names[24], options.suffix_for_stats(),::grpc::internal::RpcMethod::NORMAL_RPC, channel)
   , rpcmethod_clearNeuronPrimitiveContexts_(CfgService_method_names[25], options.suffix_for_stats(),::grpc::internal::RpcMethod::NORMAL_RPC, channel)
+  , rpcmethod_runQuantizedModel_(CfgService_method_names[26], options.suffix_for_stats(),::grpc::internal::RpcMethod::NORMAL_RPC, channel)
   {}
 
 ::grpc::Status CfgService::Stub::setMetadata(::grpc::ClientContext* context, const ::rp4::SetMetadataReq& request, ::rp4::SetMetadataResp* response) {
@@ -683,6 +685,29 @@ void CfgService::Stub::async::clearNeuronPrimitiveContexts(::grpc::ClientContext
   return result;
 }
 
+::grpc::Status CfgService::Stub::runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::rp4::RunQuantizedModelResp* response) {
+  return ::grpc::internal::BlockingUnaryCall< ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(channel_.get(), rpcmethod_runQuantizedModel_, context, request, response);
+}
+
+void CfgService::Stub::async::runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response, std::function<void(::grpc::Status)> f) {
+  ::grpc::internal::CallbackUnaryCall< ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(stub_->channel_.get(), stub_->rpcmethod_runQuantizedModel_, context, request, response, std::move(f));
+}
+
+void CfgService::Stub::async::runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response, ::grpc::ClientUnaryReactor* reactor) {
+  ::grpc::internal::ClientCallbackUnaryFactory::Create< ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(stub_->channel_.get(), stub_->rpcmethod_runQuantizedModel_, context, request, response, reactor);
+}
+
+::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>* CfgService::Stub::PrepareAsyncrunQuantizedModelRaw(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) {
+  return ::grpc::internal::ClientAsyncResponseReaderHelper::Create< ::rp4::RunQuantizedModelResp, ::rp4::RunQuantizedModelReq, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(channel_.get(), cq, rpcmethod_runQuantizedModel_, context, request);
+}
+
+::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>* CfgService::Stub::AsyncrunQuantizedModelRaw(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) {
+  auto* result =
+    this->PrepareAsyncrunQuantizedModelRaw(context, request, cq);
+  result->StartCall();
+  return result;
+}
+
 CfgService::Service::Service() {
   AddMethod(new ::grpc::internal::RpcServiceMethod(
       CfgService_method_names[0],
@@ -944,6 +969,16 @@ CfgService::Service::Service() {
              ::rp4::ClearNeuronPrimitiveContextsResp* resp) {
                return service->clearNeuronPrimitiveContexts(ctx, req, resp);
              }, this)));
+  AddMethod(new ::grpc::internal::RpcServiceMethod(
+      CfgService_method_names[26],
+      ::grpc::internal::RpcMethod::NORMAL_RPC,
+      new ::grpc::internal::RpcMethodHandler< CfgService::Service, ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(
+          [](CfgService::Service* service,
+             ::grpc::ServerContext* ctx,
+             const ::rp4::RunQuantizedModelReq* req,
+             ::rp4::RunQuantizedModelResp* resp) {
+               return service->runQuantizedModel(ctx, req, resp);
+             }, this)));
 }
 
 CfgService::Service::~Service() {
@@ -1125,6 +1160,13 @@ CfgService::Service::~Service() {
 }
 
 ::grpc::Status CfgService::Service::clearNeuronPrimitiveContexts(::grpc::ServerContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq* request, ::rp4::ClearNeuronPrimitiveContextsResp* response) {
+  (void) context;
+  (void) request;
+  (void) response;
+  return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+}
+
+::grpc::Status CfgService::Service::runQuantizedModel(::grpc::ServerContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response) {
   (void) context;
   (void) request;
   (void) response;

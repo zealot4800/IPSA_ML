@@ -1,563 +1,500 @@
 #include "../../rP4-compiler/json.hpp"
 
+#include <zlib.h>
+
 #include <algorithm>
-#include <cctype>
-#include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <iostream>
-#include <regex>
+#include <limits>
+#include <map>
+#include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <sys/stat.h>
 #include <vector>
 
 using json = nlohmann::json;
 
 namespace {
 
-constexpr int kNeuronBitwidth = 16;
-constexpr int kProcessorCount = 12;
-constexpr int kClusterCount = 4;
-constexpr int kProcessorsPerCluster = kProcessorCount / kClusterCount;
-constexpr int kOverlayProcessorCount = 16;
-constexpr int kMatcherThreadLimit = 16;
-constexpr int kActionSlotLimit = 32;
-constexpr int kHiddenHeaderId = 31;
-constexpr int kInputHeaderId = 30;
-constexpr int kFinalHeaderId = 28;
-constexpr long double kWeightScale = 32768.0L;
-
-struct DenseLayer {
-    int index = 0;
-    int input_neurons = 0;
-    int output_neurons = 0;
-    std::string activation = "none";
-    std::vector<std::vector<double>> weights;
-    std::vector<double> biases;
+struct Target {
+    int processor_count;
+    std::vector<int> model_processors;
+    std::set<int> forwarding_processors;
+    int max_inputs;
+    int max_neurons;
+    size_t max_parameter_bytes;
+    size_t forwarding_parameter_bytes;
+    int metadata_bytes;
+    int forwarding_metadata_bytes;
+    int input_bitwidth;
+    int max_accumulator_bitwidth;
+    int input_header_id;
+    int hidden_header_id;
+    int prediction_header_id;
 };
 
-struct StageMapping {
-    int stage_id = 0;
-    int processor_id = 0;
-    int cluster_id = 0;
-    int local_processor_id = 0;
-    int layer_index = 0;
-    int chunk_index = 0;
-    int input_header_id = 0;
-    int output_header_id = 0;
-    int input_start_bits = 0;
-    int output_start_bits = 0;
-    int chunk_begin = 0;
-    int chunk_end = 0;
+struct NpyArray {
+    std::string dtype;
+    std::vector<size_t> shape;
+    std::vector<uint8_t> bytes;
 };
 
-bool is_json_input(const std::string &path) {
-    return path.size() >= 5 && path.substr(path.size() - 5) == ".json";
+struct Layer {
+    int index;
+    int inputs;
+    int outputs;
+    std::string activation;
+    std::vector<uint8_t> weights;
+    std::vector<int64_t> biases;
+    std::vector<int32_t> input_scales;
+    int32_t accumulator_scale;
+    uint32_t accumulator_bits;
+    int32_t output_scale;
+};
+
+struct Placement {
+    int processor;
+    int context;
+    int layer;
+    int output_begin;
+    int output_count;
+    int input_header;
+    int input_offset_bits;
+    int output_header;
+    int output_offset_bits;
+    bool classify;
+};
+
+uint16_t read16(const std::vector<uint8_t>& data, size_t at) {
+    if (at + 2 > data.size()) throw std::runtime_error("truncated binary input");
+    return static_cast<uint16_t>(data[at] | (uint16_t(data[at + 1]) << 8));
 }
 
-std::string to_lower(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-    });
+uint32_t read32(const std::vector<uint8_t>& data, size_t at) {
+    if (at + 4 > data.size()) throw std::runtime_error("truncated binary input");
+    return uint32_t(data[at]) | (uint32_t(data[at + 1]) << 8) |
+           (uint32_t(data[at + 2]) << 16) | (uint32_t(data[at + 3]) << 24);
+}
+
+std::vector<uint8_t> read_binary(const std::string& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) throw std::runtime_error("unable to open " + path);
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(stream)), {});
+}
+
+json read_json(const std::string& path) {
+    std::ifstream stream(path);
+    if (!stream) throw std::runtime_error("unable to open " + path);
+    json value;
+    stream >> value;
     return value;
 }
 
-std::string normalize_activation(std::string value) {
-    value = to_lower(value);
-    if (value == "relu" || value == "sigmoid" || value == "softmax") {
-        return value;
-    }
-    return "none";
+std::string join(const std::string& root, const std::string& name) {
+    if (root.empty() || root == ".") return root.empty() ? name : root + "/" + name;
+    return root.back() == '/' ? root + name : root + "/" + name;
 }
 
-int ceil_div(int value, int divisor) {
-    return (value + divisor - 1) / divisor;
+void ensure_directory(const std::string& path) {
+    struct stat info {};
+    if (stat(path.c_str(), &info) == 0) {
+        if (!S_ISDIR(info.st_mode)) throw std::runtime_error(path + " is not a directory");
+        return;
+    }
+    if (mkdir(path.c_str(), 0755) != 0) throw std::runtime_error("unable to create " + path);
 }
 
-std::vector<int> allocate_stage_counts(const std::vector<DenseLayer> &layers) {
-    if (layers.empty()) {
-        throw std::runtime_error("model manifest does not contain any Dense layers");
-    }
+std::vector<uint8_t> inflate_raw(const uint8_t* source, size_t compressed, size_t expected) {
+    std::vector<uint8_t> result(expected);
+    z_stream state {};
+    state.next_in = const_cast<Bytef*>(source);
+    state.avail_in = static_cast<uInt>(compressed);
+    state.next_out = result.data();
+    state.avail_out = static_cast<uInt>(result.size());
+    if (inflateInit2(&state, -MAX_WBITS) != Z_OK) throw std::runtime_error("cannot initialize ZIP inflater");
+    const int rc = inflate(&state, Z_FINISH);
+    inflateEnd(&state);
+    if (rc != Z_STREAM_END || state.total_out != expected) throw std::runtime_error("invalid compressed NPZ member");
+    return result;
+}
 
-    if (static_cast<int>(layers.size()) > kProcessorCount) {
-        throw std::runtime_error("layer count exceeds available processor stages");
+NpyArray parse_npy(const std::vector<uint8_t>& data, const std::string& name) {
+    if (data.size() < 10 || std::memcmp(data.data(), "\x93NUMPY", 6) != 0)
+        throw std::runtime_error("invalid NPY member " + name);
+    const uint8_t major = data[6];
+    size_t header_size = 0;
+    size_t header_start = 0;
+    if (major == 1) {
+        header_size = read16(data, 8);
+        header_start = 10;
+    } else if (major == 2 || major == 3) {
+        header_size = read32(data, 8);
+        header_start = 12;
+    } else {
+        throw std::runtime_error("unsupported NPY version in " + name);
     }
+    if (header_start + header_size > data.size()) throw std::runtime_error("truncated NPY header " + name);
+    const std::string header(reinterpret_cast<const char*>(data.data() + header_start), header_size);
+    if (header.find("'fortran_order': False") == std::string::npos)
+        throw std::runtime_error("Fortran-order arrays are unsupported: " + name);
+    std::string dtype;
+    for (const auto& candidate : {std::string("|u1"), std::string("<u1"), std::string("<i8"), std::string("|i8")}) {
+        if (header.find("'descr': '" + candidate + "'") != std::string::npos) dtype = candidate;
+    }
+    if (dtype.empty()) throw std::runtime_error("unsupported dtype in " + name);
+    const size_t shape_key = header.find("'shape':");
+    const size_t left = header.find('(', shape_key);
+    const size_t right = header.find(')', left);
+    if (shape_key == std::string::npos || left == std::string::npos || right == std::string::npos)
+        throw std::runtime_error("missing NPY shape in " + name);
+    std::vector<size_t> shape;
+    std::stringstream shape_stream(header.substr(left + 1, right - left - 1));
+    std::string token;
+    while (std::getline(shape_stream, token, ',')) {
+        const size_t begin = token.find_first_not_of(' ');
+        if (begin != std::string::npos) shape.push_back(static_cast<size_t>(std::stoull(token.substr(begin))));
+    }
+    size_t elements = 1;
+    for (auto dimension : shape) elements *= dimension;
+    const size_t element_bytes = dtype.find("i8") != std::string::npos ? 8 : 1;
+    const size_t body = header_start + header_size;
+    if (elements * element_bytes != data.size() - body) throw std::runtime_error("NPY size mismatch in " + name);
+    return {dtype, shape, std::vector<uint8_t>(data.begin() + body, data.end())};
+}
 
-    int total_outputs = 0;
-    for (const auto &layer : layers) {
-        total_outputs += layer.output_neurons;
+std::map<std::string, NpyArray> read_npz(const std::string& path) {
+    const auto archive = read_binary(path);
+    size_t eocd = std::string::npos;
+    for (size_t at = archive.size() >= 22 ? archive.size() - 22 : 0; at > 0; --at) {
+        if (read32(archive, at) == 0x06054b50u) { eocd = at; break; }
     }
-    if (total_outputs <= 0) {
-        throw std::runtime_error("model contains no output neurons");
+    if (eocd == std::string::npos) throw std::runtime_error("invalid NPZ archive");
+    const uint16_t count = read16(archive, eocd + 10);
+    size_t cursor = read32(archive, eocd + 16);
+    std::map<std::string, NpyArray> result;
+    for (uint16_t entry = 0; entry < count; ++entry) {
+        if (read32(archive, cursor) != 0x02014b50u) throw std::runtime_error("invalid NPZ central directory");
+        const uint16_t method = read16(archive, cursor + 10);
+        const size_t compressed = read32(archive, cursor + 20);
+        const size_t uncompressed = read32(archive, cursor + 24);
+        const size_t name_size = read16(archive, cursor + 28);
+        const size_t extra_size = read16(archive, cursor + 30);
+        const size_t comment_size = read16(archive, cursor + 32);
+        const size_t local = read32(archive, cursor + 42);
+        const std::string filename(reinterpret_cast<const char*>(archive.data() + cursor + 46), name_size);
+        if (read32(archive, local) != 0x04034b50u) throw std::runtime_error("invalid NPZ local entry");
+        const size_t data_at = local + 30 + read16(archive, local + 26) + read16(archive, local + 28);
+        if (data_at + compressed > archive.size()) throw std::runtime_error("truncated NPZ member");
+        std::vector<uint8_t> member;
+        if (method == 0) member.assign(archive.begin() + data_at, archive.begin() + data_at + compressed);
+        else if (method == 8) member = inflate_raw(archive.data() + data_at, compressed, uncompressed);
+        else throw std::runtime_error("unsupported NPZ compression method");
+        std::string key = filename;
+        if (key.size() > 4 && key.substr(key.size() - 4) == ".npy") key.resize(key.size() - 4);
+        result.emplace(key, parse_npy(member, filename));
+        cursor += 46 + name_size + extra_size + comment_size;
     }
+    return result;
+}
 
-    const int extra_stages = kProcessorCount - static_cast<int>(layers.size());
-    std::vector<int> counts(layers.size(), 1);
-    std::vector<double> fractional(layers.size(), 0.0);
-    int assigned_extra = 0;
-    int eligible_outputs = 0;
-    for (const auto &layer : layers) {
-        if (layer.activation != "softmax") {
-            eligible_outputs += layer.output_neurons;
-        }
-    }
+int64_t little_i64(const std::vector<uint8_t>& bytes, size_t index) {
+    uint64_t value = 0;
+    for (size_t byte = 0; byte < 8; ++byte) value |= uint64_t(bytes[index * 8 + byte]) << (byte * 8);
+    return static_cast<int64_t>(value);
+}
 
-    for (size_t i = 0; i < layers.size(); ++i) {
-        if (layers[i].activation == "softmax") {
-            continue;
-        }
-        const int denominator = eligible_outputs > 0 ? eligible_outputs : total_outputs;
-        const double ideal_extra = static_cast<double>(layers[i].output_neurons) * static_cast<double>(extra_stages)
-                                 / static_cast<double>(denominator);
-        const int floor_extra = static_cast<int>(std::floor(ideal_extra));
-        counts[i] += floor_extra;
-        fractional[i] = ideal_extra - static_cast<double>(floor_extra);
-        assigned_extra += floor_extra;
+Target load_target(const std::string& path) {
+    const json j = read_json(path);
+    if (j.value("schema_version", 0) != 1) throw std::runtime_error("unsupported target schema_version");
+    Target t;
+    t.processor_count = j.at("processor_count").get<int>();
+    t.model_processors = j.at("model_processor_ids").get<std::vector<int>>();
+    const auto reserved = j.at("forwarding_reserved_processor_ids").get<std::vector<int>>();
+    t.forwarding_processors.insert(reserved.begin(), reserved.end());
+    t.max_inputs = j.at("max_inputs_per_neuron_block").get<int>();
+    t.max_neurons = j.at("max_neurons_per_neuron_block").get<int>();
+    t.max_parameter_bytes = j.at("max_parameter_bytes").get<size_t>();
+    t.forwarding_parameter_bytes = j.at("forwarding_reserved_parameter_bytes").get<size_t>();
+    t.metadata_bytes = j.at("metadata_bytes").get<int>();
+    t.forwarding_metadata_bytes = j.at("forwarding_metadata_bytes").get<int>();
+    t.input_bitwidth = j.at("input_bitwidth").get<int>();
+    t.max_accumulator_bitwidth = j.at("max_accumulator_bitwidth").get<int>();
+    t.input_header_id = j.at("input_header_id").get<int>();
+    t.hidden_header_id = j.at("hidden_header_id").get<int>();
+    t.prediction_header_id = j.at("prediction_header_id").get<int>();
+    if (t.processor_count != 16 || t.input_bitwidth != 16 || t.max_accumulator_bitwidth > 63)
+        throw std::runtime_error("target exceeds compiled behavioral dataplane limits");
+    if (t.input_header_id != 30 || t.prediction_header_id != 28)
+        throw std::runtime_error("behavioral run RPC requires input_header_id 30 and prediction_header_id 28");
+    std::set<int> seen;
+    for (int processor : t.model_processors) {
+        if (processor < 0 || processor >= t.processor_count || t.forwarding_processors.count(processor) || !seen.insert(processor).second)
+            throw std::runtime_error("invalid or reserved model processor id in target");
     }
+    if (t.model_processors.empty() || t.model_processors.front() != 0)
+        throw std::runtime_error("behavioral model execution requires model_processor_ids to start at 0");
+    return t;
+}
 
-    int remaining = extra_stages - assigned_extra;
-    while (remaining > 0) {
-        size_t best_index = 0;
-        while (best_index < layers.size() && layers[best_index].activation == "softmax") {
-            ++best_index;
-        }
-        if (best_index >= layers.size()) {
-            break;
-        }
-        for (size_t i = best_index + 1; i < layers.size(); ++i) {
-            if (layers[i].activation == "softmax") {
-                continue;
+void require(bool condition, const std::string& message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+std::vector<Layer> load_layers(const json& root, const std::map<std::string, NpyArray>& arrays,
+                               std::vector<std::string>& features, std::string& task_type,
+                               json& class_mapping, const Target& target) {
+    require(root.at("schema").at("identifier") == "dataplaneml.software-primitive-graph", "unsupported graph schema");
+    require(root.at("schema").at("version") == "3.0.0", "unsupported graph schema version");
+    const auto& inputs = root.at("graph").at("inputs");
+    require(inputs.size() == 1, "exactly one model input is required");
+    require(inputs.at(0).at("integer_bits").get<int>() == target.input_bitwidth, "input width is unsupported by target");
+    features = inputs.at(0).at("feature_order").get<std::vector<std::string>>();
+    require(features.size() == inputs.at(0).at("scale_exponents").size(), "feature order/scale count mismatch");
+    task_type = root.at("task").at("type").get<std::string>();
+    class_mapping = root.at("task").at("class_mapping");
+    const std::string decision = root.at("task").at("decision").get<std::string>();
+    require((task_type == "binary_classification" && decision == "logit_greater_than_or_equal_to_zero") ||
+            (task_type == "multiclass_classification" && decision == "argmax_lowest_index_on_tie"),
+            "unsupported classification semantics");
+    const auto& encoding = root.at("weight_encoding");
+    require(encoding.at("storage_bytes") == 1 && encoding.at("zero_code") == 0 &&
+            encoding.at("positive").at("exponent_formula") == "code - 9" &&
+            encoding.at("negative").at("exponent_formula") == "code - 20" &&
+            encoding.at("other_codes") == "invalid", "unsupported weight encoding");
+    const auto& numerical = root.at("numerical_configuration");
+    require(numerical.at("rounding") == "nearest_even" && numerical.at("saturation") == true,
+            "only nearest-even saturating arithmetic is implemented");
+    require(numerical.at("input_bits").get<int>() == 16 && numerical.at("hidden_activation_bits").get<int>() == 16,
+            "only signed 16-bit input/hidden values are implemented");
+
+    std::vector<json> nodes;
+    for (const auto& node : root.at("graph").at("nodes")) nodes.push_back(node);
+    std::sort(nodes.begin(), nodes.end(), [](const json& a, const json& b) { return a.at("order").get<int>() < b.at("order").get<int>(); });
+    require(!nodes.empty() && nodes.size() % 2 == 0, "graph must contain dense/activation pairs");
+    std::vector<Layer> layers;
+    int previous_outputs = static_cast<int>(features.size());
+    std::string previous_id = inputs.at(0).at("id").get<std::string>();
+    std::set<std::pair<std::string, std::string>> expected_connections;
+    for (size_t at = 0; at < nodes.size(); at += 2) {
+        const auto& dense = nodes[at];
+        const auto& activation = nodes[at + 1];
+        require(dense.at("primitive") == "neuron_block", "unsupported graph operation " + dense.at("primitive").get<std::string>());
+        const std::string act = activation.at("primitive").get<std::string>();
+        require(act == "relu" || act == "identity", "unsupported activation " + act);
+        require(dense.at("primitive_version") == "1.0.0" && activation.at("primitive_version") == "1.0.0",
+                "unsupported primitive version");
+        const std::string dense_id = dense.at("id").get<std::string>();
+        const std::string activation_id = activation.at("id").get<std::string>();
+        expected_connections.insert({previous_id, dense_id});
+        expected_connections.insert({dense_id, activation_id});
+        const int layer_inputs = dense.at("input_shape").at(1).get<int>();
+        const int layer_outputs = dense.at("output_shape").at(1).get<int>();
+        require(layer_inputs == previous_outputs && activation.at("input_shape").at(1).get<int>() == layer_outputs,
+                "graph dimensions or dependencies are inconsistent");
+        require(layer_inputs <= target.max_inputs, "layer " + std::to_string(layers.size()) + " requires unsupported input splitting");
+        const auto& wr = dense.at("parameters").at("weights");
+        const auto& br = dense.at("parameters").at("bias");
+        require(wr.at("archive") == "params.npz" && wr.at("dtype") == "uint8" &&
+                wr.at("layout") == "input_output" && wr.at("encoding") == "pow2_code_v1",
+                "unsupported weight parameter reference");
+        require(br.at("archive") == "params.npz" && br.at("dtype") == "int64_container",
+                "unsupported bias parameter reference");
+        const auto& weights = arrays.at(wr.at("key").get<std::string>());
+        const auto& biases = arrays.at(br.at("key").get<std::string>());
+        require(weights.shape == std::vector<size_t>({size_t(layer_inputs), size_t(layer_outputs)}) &&
+                (weights.dtype == "|u1" || weights.dtype == "<u1"), "weight array shape/dtype mismatch");
+        require(biases.shape == std::vector<size_t>({size_t(layer_outputs)}) &&
+                (biases.dtype == "<i8" || biases.dtype == "|i8"), "bias array shape/dtype mismatch");
+        for (auto code : weights.bytes) require(code <= 22, "invalid power-of-two weight code");
+        Layer layer;
+        layer.index = static_cast<int>(layers.size());
+        layer.inputs = layer_inputs;
+        layer.outputs = layer_outputs;
+        layer.activation = act;
+        layer.weights = weights.bytes;
+        for (int output = 0; output < layer_outputs; ++output) layer.biases.push_back(little_i64(biases.bytes, output));
+        const auto& semantics = dense.at("integer_semantics");
+        layer.input_scales = semantics.at("input_scale_exponents").get<std::vector<int32_t>>();
+        layer.accumulator_scale = semantics.at("accumulator_scale_exponent").get<int32_t>();
+        layer.accumulator_bits = semantics.at("accumulator_bits").get<uint32_t>();
+        layer.output_scale = activation.at("integer_semantics").at("output_scale_exponent").is_null()
+            ? layer.accumulator_scale : activation.at("integer_semantics").at("output_scale_exponent").get<int32_t>();
+        require(layer.input_scales.size() == size_t(layer.inputs), "layer input-scale count mismatch");
+        require(layer.accumulator_bits >= 2 && layer.accumulator_bits <= uint32_t(target.max_accumulator_bitwidth),
+                "layer accumulator width exceeds behavioral integer support");
+        require(semantics.at("alignment") == "left_shift_product_to_common_accumulator_scale" &&
+                semantics.at("partial_sum_order") == "combine_all_input_tile_partials_then_add_bias_once" &&
+                semantics.at("rounding") == "nearest_ties_to_even" && semantics.at("overflow") == "saturate",
+                "unsupported integer semantics");
+        require(br.at("encoded_width_bits").get<int>() <= target.max_accumulator_bitwidth &&
+                br.at("scale_exponent").get<int32_t>() == layer.accumulator_scale, "unsupported bias encoding");
+        require(semantics.at("required_accumulator_bits").get<uint32_t>() <= layer.accumulator_bits,
+                "declared accumulator width is below the exported bound");
+        for (int input = 0; input < layer.inputs; ++input) {
+            for (int output = 0; output < layer.outputs; ++output) {
+                const uint8_t code = layer.weights[input * layer.outputs + output];
+                if (code == 0) continue;
+                const int exponent = code <= 11 ? code - 9 : code - 20;
+                const int64_t shift = int64_t(layer.input_scales[input]) + exponent - layer.accumulator_scale;
+                require(shift >= 0 && shift <= 62, "exported product alignment requires an unsafe shift");
             }
-            if (fractional[i] > fractional[best_index]) {
-                best_index = i;
-            }
         }
-        ++counts[best_index];
-        fractional[best_index] = -1.0;
-        --remaining;
+        layers.push_back(std::move(layer));
+        previous_outputs = layer_outputs;
+        previous_id = activation_id;
     }
-
-    return counts;
-}
-
-std::vector<int> split_evenly(int total, int chunks) {
-    if (chunks <= 0) {
-        throw std::runtime_error("chunk count must be positive");
-    }
-    if (total < chunks) {
-        throw std::runtime_error("cannot split fewer neurons than requested chunks");
-    }
-
-    std::vector<int> sizes(chunks, total / chunks);
-    int remainder = total % chunks;
-    for (int i = 0; i < chunks; ++i) {
-        if (remainder > 0) {
-            ++sizes[i];
-            --remainder;
-        }
-    }
-    return sizes;
-}
-
-std::vector<double> parse_number_list(const json &value) {
-    std::vector<double> numbers;
-    for (const auto &entry : value) {
-        numbers.push_back(entry.get<double>());
-    }
-    return numbers;
-}
-
-int16_t quantize_to_int16(long double value) {
-    const long double scaled = std::llround(value * kWeightScale);
-    const long double min_value = static_cast<long double>(std::numeric_limits<int16_t>::min());
-    const long double max_value = static_cast<long double>(std::numeric_limits<int16_t>::max());
-    const long double clamped = std::max(min_value, std::min(max_value, scaled));
-    return static_cast<int16_t>(clamped);
-}
-
-std::vector<std::vector<double>> parse_weight_matrix(const json &value) {
-    std::vector<std::vector<double>> matrix;
-    for (const auto &row : value) {
-        matrix.push_back(parse_number_list(row));
-    }
-    return matrix;
-}
-
-DenseLayer parse_dense_layer(const json &layer_json, int layer_index) {
-    DenseLayer layer;
-    layer.index = layer_json.value("index", layer_index);
-    layer.input_neurons = layer_json.at("input_neurons").get<int>();
-    layer.output_neurons = layer_json.at("output_neurons").get<int>();
-    layer.activation = normalize_activation(layer_json.value("activation", std::string("none")));
-
-    if (!layer_json.contains("weights") || !layer_json.at("weights").is_array()) {
-        throw std::runtime_error("layer " + std::to_string(layer.index) + " missing weight matrix");
-    }
-    if (!layer_json.contains("biases") || !layer_json.at("biases").is_array()) {
-        throw std::runtime_error("layer " + std::to_string(layer.index) + " missing bias vector");
-    }
-
-    layer.weights = parse_weight_matrix(layer_json.at("weights"));
-    layer.biases = parse_number_list(layer_json.at("biases"));
-
-    if (static_cast<int>(layer.weights.size()) != layer.input_neurons) {
-        throw std::runtime_error("layer " + std::to_string(layer.index) + " weight row count mismatch");
-    }
-    for (const auto &row : layer.weights) {
-        if (static_cast<int>(row.size()) != layer.output_neurons) {
-            throw std::runtime_error("layer " + std::to_string(layer.index) + " weight column count mismatch");
-        }
-    }
-    if (static_cast<int>(layer.biases.size()) != layer.output_neurons) {
-        throw std::runtime_error("layer " + std::to_string(layer.index) + " bias count mismatch");
-    }
-
-    return layer;
-}
-
-std::vector<DenseLayer> load_model_manifest(const std::string &input_path, json &root_out) {
-    std::ifstream input(input_path);
-    if (!input.is_open()) {
-        throw std::runtime_error("unable to open input file: " + input_path);
-    }
-
-    json root;
-    input >> root;
-    root_out = root;
-
-    if (!root.contains("layers") || !root.at("layers").is_array()) {
-        throw std::runtime_error("model manifest must contain a layers array");
-    }
-
-    std::vector<DenseLayer> layers;
-    int index = 0;
-    for (const auto &layer_json : root.at("layers")) {
-        const std::string layer_type = to_lower(layer_json.value("type", std::string("dense")));
-        if (layer_type != "dense") {
-            continue;
-        }
-        layers.push_back(parse_dense_layer(layer_json, index));
-        ++index;
-    }
-
+    std::set<std::pair<std::string, std::string>> actual_connections;
+    for (const auto& connection : root.at("graph").at("connections"))
+        actual_connections.insert({connection.at("from").get<std::string>(), connection.at("to").get<std::string>()});
+    require(actual_connections == expected_connections, "graph connections are not a simple dependent MLP chain");
+    const auto& outputs = root.at("graph").at("outputs");
+    require(outputs.size() == 1 && outputs.at(0).at("id") == previous_id &&
+            outputs.at(0).at("semantics") == "integer_logits", "unsupported graph output semantics");
+    require(layers.back().activation == "identity", "final exported layer must use identity activation");
+    require(task_type != "binary_classification" || layers.back().outputs == 1, "binary model must have one logit");
     return layers;
 }
 
-json make_default_matcher() {
-    return json::array({{
-        {"id", 0},
-        {"match_type", "EXACT"},
-        {"miss_action_id", 0},
-        {"no_table", 1},
-        {"field_infos", json::array()},
-        {"key_memory", json::array()}
-    }});
+std::vector<Placement> place(const std::vector<Layer>& layers, const Target& target) {
+    std::vector<Placement> result;
+    int processor_cursor = 0;
+    int context = 0;
+    int hidden_offset = 0;
+    for (size_t index = 0; index < layers.size(); ++index) {
+        const auto& layer = layers[index];
+        const bool final = index + 1 == layers.size();
+        const int chunks = final ? 1 : (layer.outputs + target.max_neurons - 1) / target.max_neurons;
+        if (final && layer.outputs > target.max_neurons)
+            throw std::runtime_error("final logits exceed one neuron block; cross-block argmax is unsupported");
+        for (int chunk = 0; chunk < chunks; ++chunk) {
+            if (processor_cursor >= static_cast<int>(target.model_processors.size()))
+                throw std::runtime_error("model requires more unreserved processor stages than target provides");
+            const int begin = chunk * target.max_neurons;
+            const int count = std::min(target.max_neurons, layer.outputs - begin);
+            result.push_back({target.model_processors[processor_cursor++], context++, int(index), begin, count,
+                              index == 0 ? target.input_header_id : target.hidden_header_id,
+                              index == 0 ? 0 : hidden_offset - layers[index - 1].outputs * 16,
+                              final ? target.prediction_header_id : target.hidden_header_id,
+                              final ? 0 : hidden_offset + begin * 16, final});
+        }
+        if (!final) hidden_offset += layer.outputs * 16;
+    }
+    return result;
 }
 
-std::vector<StageMapping> build_stage_mappings(const std::vector<DenseLayer> &layers) {
-    const std::vector<int> stage_counts = allocate_stage_counts(layers);
-    std::vector<StageMapping> mappings;
-    int stage_cursor = 0;
-    std::vector<int> hidden_layer_offsets_bits(layers.size(), 0);
-    int hidden_cursor_bits = 0;
-    for (size_t layer_index = 0; layer_index + 1 < layers.size(); ++layer_index) {
-        hidden_layer_offsets_bits[layer_index] = hidden_cursor_bits;
-        hidden_cursor_bits += layers[layer_index].output_neurons * kNeuronBitwidth;
-    }
-
-    for (size_t layer_index = 0; layer_index < layers.size(); ++layer_index) {
-        const auto &layer = layers[layer_index];
-        const int chunk_count = stage_counts.at(layer_index);
-        if (stage_cursor + chunk_count > kProcessorCount) {
-            throw std::runtime_error("model requires more than 12 processor stages");
-        }
-
-        const int input_header_id = (layer_index == 0) ? kInputHeaderId : kHiddenHeaderId;
-        const int output_header_id = (layer_index + 1 == layers.size()) ? kFinalHeaderId : kHiddenHeaderId;
-        const int input_start_bits = (layer_index == 0) ? 0 : hidden_layer_offsets_bits[layer_index - 1];
-        const int output_start_bits = (layer_index + 1 == layers.size()) ? 0 : hidden_layer_offsets_bits[layer_index];
-        const auto chunk_sizes = split_evenly(layer.output_neurons, chunk_count);
-        int chunk_offset = 0;
-
-        for (int chunk = 0; chunk < chunk_count; ++chunk) {
-            const int chunk_size = chunk_sizes.at(chunk);
-            const int processor_id = stage_cursor + chunk;
-            StageMapping mapping;
-            mapping.stage_id = processor_id;
-            mapping.processor_id = processor_id;
-            mapping.cluster_id = processor_id / kProcessorsPerCluster;
-            mapping.local_processor_id = processor_id % kProcessorsPerCluster;
-            mapping.layer_index = layer.index;
-            mapping.chunk_index = chunk;
-            mapping.input_header_id = input_header_id;
-            mapping.output_header_id = output_header_id;
-            mapping.input_start_bits = input_start_bits;
-            mapping.output_start_bits = output_start_bits + chunk_offset * kNeuronBitwidth;
-            mapping.chunk_begin = chunk_offset;
-            mapping.chunk_end = chunk_offset + chunk_size - 1;
-            mappings.push_back(mapping);
-            chunk_offset += chunk_size;
-        }
-
-        stage_cursor += chunk_count;
-    }
-
-    return mappings;
+json default_matcher(int next) {
+    return json::array({{{"id", 0}, {"match_type", "EXACT"}, {"miss_action_id", 0}, {"no_table", 1},
+                         {"field_infos", json::array()}, {"key_memory", json::array()},
+                         {"action_to_proc", json::array({{{"action_id", 0}, {"proc_id", next}}})}}});
 }
 
-std::vector<double> flatten_chunk_weights(const DenseLayer &layer, int chunk_begin, int chunk_end) {
-    std::vector<double> flat;
-    for (int output_index = chunk_begin; output_index <= chunk_end; ++output_index) {
-        for (int input_index = 0; input_index < layer.input_neurons; ++input_index) {
-            flat.push_back(layer.weights.at(input_index).at(output_index));
-        }
-    }
-    return flat;
+json default_gateway(int next) {
+    (void)next;
+    return {{"expressions", json::array()}, {"next_table", {{"default", {{"type", "TABLE"}, {"value", 0}}}, {"entries", json::array()}}}};
 }
 
-json build_neuron_contexts(const std::vector<DenseLayer> &layers) {
-    const std::vector<int> stage_counts = allocate_stage_counts(layers);
+json build_outputs(const json& graph, const std::vector<Layer>& layers, const std::vector<Placement>& placements,
+                   const Target& target, const std::vector<std::string>& features,
+                   const std::string& task_type, const json& class_mapping, json& processors) {
     json contexts = json::array();
-    int context_id = 0;
-
-    for (size_t layer_index = 0; layer_index < layers.size(); ++layer_index) {
-        const auto &layer = layers[layer_index];
-        const int chunk_count = stage_counts.at(layer_index);
-        const auto chunk_sizes = split_evenly(layer.output_neurons, chunk_count);
-        int chunk_offset = 0;
-        for (int chunk = 0; chunk < chunk_count; ++chunk) {
-            const int begin = chunk_offset;
-            const int end = chunk_offset + chunk_sizes.at(chunk) - 1;
-            json ctx;
-            ctx["id"] = context_id++;
-            ctx["num_inputs"] = layer.input_neurons;
-            ctx["num_neurons"] = end - begin + 1;
-            ctx["input_bitwidth"] = kNeuronBitwidth;
-            ctx["output_bitwidth"] = kNeuronBitwidth;
-            ctx["output_shift"] = 0;
-            ctx["inputs_signed"] = true;
-            ctx["weights_signed"] = true;
-            ctx["weights_quantization_bits"] = 16;
-            ctx["biases_quantization_bits"] = 16;
-            ctx["weights_quantization_scale"] = static_cast<int>(kWeightScale);
-            ctx["biases_quantization_scale"] = static_cast<int>(kWeightScale);
-            ctx["activation"] = layer.activation;
-            const auto raw_weights = flatten_chunk_weights(layer, begin, end);
-            json weights = json::array();
-            for (const auto value : raw_weights) {
-                weights.push_back(quantize_to_int16(static_cast<long double>(value)));
-            }
-            json biases = json::array();
-            for (int bias_index = begin; bias_index <= end; ++bias_index) {
-                biases.push_back(quantize_to_int16(static_cast<long double>(layer.biases.at(bias_index))));
-            }
-            ctx["weights"] = weights;
-            ctx["biases"] = biases;
-            contexts.push_back(ctx);
-            chunk_offset += chunk_sizes.at(chunk);
-        }
-    }
-
-    return contexts;
-}
-
-json build_metadata_context(const std::vector<DenseLayer> &layers, const json &manifest_root) {
-    const int input_bits = layers.front().input_neurons * kNeuronBitwidth;
+    size_t parameter_bytes = 0;
     int hidden_bits = 0;
-    for (size_t i = 0; i + 1 < layers.size(); ++i) {
-        hidden_bits += layers[i].output_neurons * kNeuronBitwidth;
+    for (size_t i = 0; i + 1 < layers.size(); ++i) hidden_bits += layers[i].outputs * 16;
+    const int input_bytes = (layers.front().inputs * 16 + 7) / 8;
+    const int hidden_bytes = (hidden_bits + 7) / 8;
+    const int prediction_bytes = 2;
+    const int total_metadata = target.forwarding_metadata_bytes + input_bytes + hidden_bytes + prediction_bytes;
+    require(total_metadata <= target.metadata_bytes, "model intermediate storage exceeds metadata capacity");
+    for (size_t pi = 0; pi < placements.size(); ++pi) {
+        const auto& p = placements[pi];
+        const auto& layer = layers[p.layer];
+        json weights = json::array();
+        for (int output = p.output_begin; output < p.output_begin + p.output_count; ++output)
+            for (int input = 0; input < layer.inputs; ++input)
+                weights.push_back(layer.weights[input * layer.outputs + output]);
+        json biases = json::array();
+        for (int output = p.output_begin; output < p.output_begin + p.output_count; ++output)
+            biases.push_back(layer.biases[output]);
+        parameter_bytes += size_t(layer.inputs) * p.output_count + size_t(p.output_count) * 8;
+        contexts.push_back({{"id", p.context}, {"num_inputs", layer.inputs}, {"num_neurons", p.output_count},
+            {"layer_index", p.layer}, {"layer_output_neurons", layer.outputs}, {"output_begin", p.output_begin},
+            {"input_bitwidth", 16}, {"output_bitwidth", 16}, {"inputs_signed", true}, {"weights_signed", true},
+            {"weight_encoding", "pow2_code_v1"}, {"weights", weights}, {"biases", biases},
+            {"input_scale_exponents", layer.input_scales}, {"accumulator_scale_exponent", layer.accumulator_scale},
+            {"accumulator_bitwidth", layer.accumulator_bits}, {"output_scale_exponent", layer.output_scale},
+            {"rounding", "nearest_even"}, {"overflow", "saturate"},
+            {"activation", p.classify ? "none" : layer.activation},
+            {"classification", p.classify ? (task_type == "binary_classification" ? "binary_threshold" : "multiclass_argmax") : "none"}});
+        const int output_bits = p.classify ? 16 : p.output_count * 16;
+        json primitive = {{"lvalue", {{"header_id", p.output_header}, {"field_internal_offset", p.output_offset_bits},
+                                      {"field_length", output_bits}, {"type", "FIELD"}}},
+                          {"rvalue", {{"type", "EXPR"}, {"value", {{"op", "npb"},
+                              {"left", {{"type", "FIELD"}, {"value", {{"header_id", p.input_header},
+                                  {"field_internal_offset", p.input_offset_bits}, {"field_length", layer.inputs * 16}, {"type", "FIELD"}}}}},
+                              {"right", {{"type", "CONST"}, {"value", p.context}}}}}}}};
+        const int next = pi + 1 < placements.size() ? placements[pi + 1].processor : -1;
+        processors["processor_" + std::to_string(p.processor)] = {{"id", p.processor},
+            {"parser", {{"levels", json::array()}, {"parser_level", 0}}}, {"gateway", default_gateway(next)},
+            {"matcher", default_matcher(next)}, {"executor", json::array({{{"id", 0}, {"parameter_num", 0},
+                {"primitives", json::array({primitive})}}})}, {"metadata", json::array()}, {"next_proc", next}};
     }
-    const int final_bits = layers.back().output_neurons * kNeuronBitwidth;
-    const int input_bytes = ceil_div(input_bits, 8);
-    const int hidden_bytes = ceil_div(hidden_bits, 8);
-    const int final_bytes = ceil_div(final_bits, 8);
-
-    json metadata = json::array();
-    metadata.push_back({{"id", kInputHeaderId}, {"length", input_bytes}, {"offset", 0}});
-    metadata.push_back({{"id", kHiddenHeaderId}, {"length", hidden_bytes}, {"offset", input_bytes}});
-    metadata.push_back({{"id", kFinalHeaderId}, {"length", final_bytes}, {"offset", input_bytes + hidden_bytes}});
-
-    json root;
-    root["model_name"] = manifest_root.value("model_name", std::string("unknown_model"));
-    root["source_model"] = manifest_root.value("source_model", std::string(""));
-    root["metadata"] = metadata;
-    root["neuron_primitive_contexts"] = build_neuron_contexts(layers);
-    return root;
+    require(parameter_bytes + target.forwarding_parameter_bytes <= target.max_parameter_bytes,
+            "model parameters plus forwarding reservation exceed behavioral storage capacity");
+    json metadata = json::array({{{"id", 31}, {"length", target.forwarding_metadata_bytes}, {"offset", 0}},
+                                 {{"id", target.input_header_id}, {"length", input_bytes}, {"offset", target.forwarding_metadata_bytes}},
+                                 {{"id", target.hidden_header_id}, {"length", hidden_bytes}, {"offset", target.forwarding_metadata_bytes + input_bytes}},
+                                 {{"id", target.prediction_header_id}, {"length", prediction_bytes}, {"offset", target.forwarding_metadata_bytes + input_bytes + hidden_bytes}}});
+    return {{"model_name", graph.at("task").at("name")}, {"metadata", metadata},
+            {"neuron_primitive_contexts", contexts},
+            {"model_io", {{"input", {{"header_id", target.input_header_id}, {"bitwidth", 16},
+                {"signed", true}, {"feature_order", features}, {"scale_exponents", graph.at("graph").at("inputs").at(0).at("scale_exponents")}}},
+                {"prediction", {{"header_id", target.prediction_header_id}, {"bitwidth", 16},
+                    {"task_type", task_type}, {"class_mapping", class_mapping}}}}},
+            {"placement", {{"active_processor_count", placements.size()}, {"parameter_bytes", parameter_bytes},
+                {"forwarding_reserved_parameter_bytes", target.forwarding_parameter_bytes},
+                {"metadata_bytes", total_metadata}, {"timing_feasibility", "unknown"}}}};
 }
 
-json build_processor_stage(const StageMapping &mapping,
-                           const DenseLayer &layer,
-                           int context_id,
-                           bool is_final_layer,
-                           bool is_terminal_stage) {
-    const int output_bits = (mapping.chunk_end - mapping.chunk_begin + 1) * kNeuronBitwidth;
-    const int input_bits = layer.input_neurons * kNeuronBitwidth;
-    const int destination_header = is_final_layer ? kFinalHeaderId : kHiddenHeaderId;
-
-    json primitive = {
-        {"lvalue", {
-            {"header_id", destination_header},
-            {"field_internal_offset", mapping.output_start_bits},
-            {"field_length", output_bits},
-            {"type", "FIELD"}
-        }},
-        {"rvalue", {
-            {"type", "EXPR"},
-            {"value", {
-                {"op", "npb"},
-                {"left", {
-                    {"type", "FIELD"},
-                    {"value", {
-                        {"header_id", mapping.input_header_id},
-                        {"field_internal_offset", mapping.input_start_bits},
-                        {"field_length", input_bits},
-                        {"type", "FIELD"}
-                    }}
-                }},
-                {"right", {{"type", "CONST"}, {"value", context_id}}}
-            }}
-        }}
-    };
-
-    json processor;
-    processor["id"] = mapping.processor_id;
-    processor["parser"] = {{"levels", json::array()}, {"parser_level", 0}};
-    processor["matcher"] = make_default_matcher();
-    processor["executor"] = json::array({{{"id", 0}, {"parameter_num", 0}, {"primitives", json::array({primitive})}}});
-    processor["metadata"] = json::array();
-    processor["next_proc"] = is_terminal_stage ? -1 : mapping.processor_id + 1;
-    return processor;
-}
-
-json build_processor_overlay(const std::vector<DenseLayer> &layers, const std::vector<StageMapping> &mappings) {
-    json root;
-    int context_id = 0;
-    size_t mapping_index = 0;
-
-    for (size_t layer_index = 0; layer_index < layers.size(); ++layer_index) {
-        const auto &layer = layers[layer_index];
-        const int chunk_count = allocate_stage_counts(layers).at(layer_index);
-        for (int chunk = 0; chunk < chunk_count; ++chunk, ++mapping_index, ++context_id) {
-            const auto &mapping = mappings.at(mapping_index);
-            const bool is_final_layer = layer_index + 1 == layers.size();
-            const bool is_terminal_stage = is_final_layer && chunk + 1 == chunk_count;
-            root["processor_" + std::to_string(mapping.processor_id)] =
-                build_processor_stage(mapping, layer, context_id, is_final_layer, is_terminal_stage);
-        }
-    }
-
-    for (int proc = kProcessorCount; proc < kOverlayProcessorCount; ++proc) {
-        const std::string key = "processor_" + std::to_string(proc);
-        if (!root.contains(key)) {
-            root[key] = {
-                {"id", proc},
-                {"parser", {{"levels", json::array()}, {"parser_level", 0}}},
-                {"matcher", make_default_matcher()},
-                {"executor", json::array()},
-                {"metadata", json::array()},
-                {"next_proc", -1}
-            };
-        }
-    }
-
-    return root;
-}
-
-void write_json_file(const std::string &path, const json &value) {
+void write_json(const std::string& path, const json& value) {
     std::ofstream output(path);
-    if (!output.is_open()) {
-        throw std::runtime_error("unable to open output file: " + path);
-    }
-    output << value.dump(2) << "\n";
+    if (!output) throw std::runtime_error("unable to write " + path);
+    output << value.dump(2) << '\n';
 }
 
-std::vector<std::pair<int, int>> parse_text_layers(const std::string &input_path) {
-    std::ifstream input(input_path);
-    if (!input.is_open()) {
-        throw std::runtime_error("unable to open input file: " + input_path);
-    }
-
-    std::vector<std::pair<int, int>> layers;
-    std::string line;
-    const std::regex layer_regex(
-        R"(^Layer\s+(\d+)\s+\(Dense\):\s+Input Neurons = (\d+),\s+Output Neurons = (\d+),)",
-        std::regex::ECMAScript);
-
-    while (std::getline(input, line)) {
-        std::smatch match;
-        if (!std::regex_search(line, match, layer_regex)) {
-            continue;
-        }
-        layers.emplace_back(std::stoi(match[2].str()), std::stoi(match[3].str()));
-    }
-
-    if (layers.empty()) {
-        throw std::runtime_error("no Dense layer summaries were found in text mode");
-    }
-
-    return layers;
-}
-
-void write_legacy_report(const std::vector<std::pair<int, int>> &layers, const std::string &output_path) {
-    std::ofstream output(output_path);
-    if (!output.is_open()) {
-        throw std::runtime_error("unable to open output file: " + output_path);
-    }
-
-    output << "Legacy summary mode\n";
-    for (size_t i = 0; i < layers.size(); ++i) {
-        output << "Layer " << i << ": inputs=" << layers[i].first
-               << " outputs=" << layers[i].second << "\n";
-    }
-}
-
-void print_usage() {
-    std::cerr << "Usage:\n"
-              << "  ml_compiler <model_manifest.json> [output_dir]\n"
-              << "  ml_compiler <layer_summary.txt> [output_report.txt]  # legacy fallback\n";
+void usage() {
+    std::cerr << "Usage: ml_compiler <software-package-dir> [output-dir] [target.json]\n";
 }
 
 }  // namespace
 
-int main(int argc, char **argv) {
-    if (argc < 2 || argc > 3) {
-        print_usage();
-        return 1;
-    }
-
-    const std::string input_path = argv[1];
-    const bool json_mode = is_json_input(input_path);
-
+int main(int argc, char** argv) {
+    if (argc < 2 || argc > 4) { usage(); return 1; }
     try {
-        if (json_mode) {
-            json manifest_root;
-            const auto layers = load_model_manifest(input_path, manifest_root);
-            const auto mappings = build_stage_mappings(layers);
-            const auto metadata_context = build_metadata_context(layers, manifest_root);
-            const auto processor_overlay = build_processor_overlay(layers, mappings);
-
-            const std::string output_dir = (argc == 3)
-                ? argv[2]
-                : std::string();
-            const std::string metadata_path = output_dir.empty()
-                ? std::string("metadata_context.json")
-                : output_dir + "/metadata_context.json";
-            const std::string processor_path = output_dir.empty()
-                ? std::string("processor.json")
-                : output_dir + "/processor.json";
-
-            write_json_file(metadata_path, metadata_context);
-            write_json_file(processor_path, processor_overlay);
-            std::cout << "wrote " << metadata_path << " and " << processor_path << std::endl;
-        } else {
-            const std::string output_path = (argc == 3) ? argv[2] : input_path + ".ml_map.txt";
-            const auto layers = parse_text_layers(input_path);
-            write_legacy_report(layers, output_path);
-            std::cout << "wrote legacy report to " << output_path << std::endl;
-        }
-    } catch (const std::exception &error) {
-        std::cerr << "ml_compiler error: " << error.what() << std::endl;
+        const std::string package = argv[1];
+        const std::string output = argc >= 3 ? argv[2] : ".";
+        const std::string target_path = argc >= 4 ? argv[3] : "target.json";
+        ensure_directory(output);
+        const Target target = load_target(target_path);
+        const json graph = read_json(join(package, "graph.json"));
+        const auto arrays = read_npz(join(package, "params.npz"));
+        std::vector<std::string> features;
+        std::string task_type;
+        json class_mapping;
+        const auto layers = load_layers(graph, arrays, features, task_type, class_mapping, target);
+        const auto placements = place(layers, target);
+        json processors = json::object();
+        const json metadata = build_outputs(graph, layers, placements, target, features, task_type, class_mapping, processors);
+        write_json(join(output, "metadata_context.json"), metadata);
+        write_json(join(output, "processor.json"), processors);
+        std::cout << "compiled " << layers.size() << " layers into " << placements.size()
+                  << " active IPSA stages; timing feasibility is unknown\n";
+    } catch (const std::exception& error) {
+        std::cerr << "ml_compiler: " << error.what() << '\n';
         return 1;
     }
-
     return 0;
 }

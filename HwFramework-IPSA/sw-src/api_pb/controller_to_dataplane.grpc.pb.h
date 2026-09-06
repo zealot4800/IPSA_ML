@@ -226,6 +226,13 @@ class CfgService final {
     std::unique_ptr< ::grpc::ClientAsyncResponseReaderInterface< ::rp4::ClearNeuronPrimitiveContextsResp>> PrepareAsyncclearNeuronPrimitiveContexts(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq& request, ::grpc::CompletionQueue* cq) {
       return std::unique_ptr< ::grpc::ClientAsyncResponseReaderInterface< ::rp4::ClearNeuronPrimitiveContextsResp>>(PrepareAsyncclearNeuronPrimitiveContextsRaw(context, request, cq));
     }
+    virtual ::grpc::Status runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::rp4::RunQuantizedModelResp* response) = 0;
+    std::unique_ptr< ::grpc::ClientAsyncResponseReaderInterface< ::rp4::RunQuantizedModelResp>> AsyncrunQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) {
+      return std::unique_ptr< ::grpc::ClientAsyncResponseReaderInterface< ::rp4::RunQuantizedModelResp>>(AsyncrunQuantizedModelRaw(context, request, cq));
+    }
+    std::unique_ptr< ::grpc::ClientAsyncResponseReaderInterface< ::rp4::RunQuantizedModelResp>> PrepareAsyncrunQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) {
+      return std::unique_ptr< ::grpc::ClientAsyncResponseReaderInterface< ::rp4::RunQuantizedModelResp>>(PrepareAsyncrunQuantizedModelRaw(context, request, cq));
+    }
     class async_interface {
      public:
       virtual ~async_interface() {}
@@ -290,6 +297,8 @@ class CfgService final {
       virtual void loadNeuronPrimitiveContext(::grpc::ClientContext* context, const ::rp4::LoadNeuronPrimitiveContextReq* request, ::rp4::LoadNeuronPrimitiveContextResp* response, ::grpc::ClientUnaryReactor* reactor) = 0;
       virtual void clearNeuronPrimitiveContexts(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq* request, ::rp4::ClearNeuronPrimitiveContextsResp* response, std::function<void(::grpc::Status)>) = 0;
       virtual void clearNeuronPrimitiveContexts(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq* request, ::rp4::ClearNeuronPrimitiveContextsResp* response, ::grpc::ClientUnaryReactor* reactor) = 0;
+      virtual void runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response, std::function<void(::grpc::Status)>) = 0;
+      virtual void runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response, ::grpc::ClientUnaryReactor* reactor) = 0;
     };
     typedef class async_interface experimental_async_interface;
     virtual class async_interface* async() { return nullptr; }
@@ -347,6 +356,8 @@ class CfgService final {
     virtual ::grpc::ClientAsyncResponseReaderInterface< ::rp4::LoadNeuronPrimitiveContextResp>* PrepareAsyncloadNeuronPrimitiveContextRaw(::grpc::ClientContext* context, const ::rp4::LoadNeuronPrimitiveContextReq& request, ::grpc::CompletionQueue* cq) = 0;
     virtual ::grpc::ClientAsyncResponseReaderInterface< ::rp4::ClearNeuronPrimitiveContextsResp>* AsyncclearNeuronPrimitiveContextsRaw(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq& request, ::grpc::CompletionQueue* cq) = 0;
     virtual ::grpc::ClientAsyncResponseReaderInterface< ::rp4::ClearNeuronPrimitiveContextsResp>* PrepareAsyncclearNeuronPrimitiveContextsRaw(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq& request, ::grpc::CompletionQueue* cq) = 0;
+    virtual ::grpc::ClientAsyncResponseReaderInterface< ::rp4::RunQuantizedModelResp>* AsyncrunQuantizedModelRaw(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) = 0;
+    virtual ::grpc::ClientAsyncResponseReaderInterface< ::rp4::RunQuantizedModelResp>* PrepareAsyncrunQuantizedModelRaw(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) = 0;
   };
   class Stub final : public StubInterface {
    public:
@@ -533,6 +544,13 @@ class CfgService final {
     std::unique_ptr< ::grpc::ClientAsyncResponseReader< ::rp4::ClearNeuronPrimitiveContextsResp>> PrepareAsyncclearNeuronPrimitiveContexts(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq& request, ::grpc::CompletionQueue* cq) {
       return std::unique_ptr< ::grpc::ClientAsyncResponseReader< ::rp4::ClearNeuronPrimitiveContextsResp>>(PrepareAsyncclearNeuronPrimitiveContextsRaw(context, request, cq));
     }
+    ::grpc::Status runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::rp4::RunQuantizedModelResp* response) override;
+    std::unique_ptr< ::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>> AsyncrunQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) {
+      return std::unique_ptr< ::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>>(AsyncrunQuantizedModelRaw(context, request, cq));
+    }
+    std::unique_ptr< ::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>> PrepareAsyncrunQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) {
+      return std::unique_ptr< ::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>>(PrepareAsyncrunQuantizedModelRaw(context, request, cq));
+    }
     class async final :
       public StubInterface::async_interface {
      public:
@@ -588,6 +606,8 @@ class CfgService final {
       void loadNeuronPrimitiveContext(::grpc::ClientContext* context, const ::rp4::LoadNeuronPrimitiveContextReq* request, ::rp4::LoadNeuronPrimitiveContextResp* response, ::grpc::ClientUnaryReactor* reactor) override;
       void clearNeuronPrimitiveContexts(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq* request, ::rp4::ClearNeuronPrimitiveContextsResp* response, std::function<void(::grpc::Status)>) override;
       void clearNeuronPrimitiveContexts(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq* request, ::rp4::ClearNeuronPrimitiveContextsResp* response, ::grpc::ClientUnaryReactor* reactor) override;
+      void runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response, std::function<void(::grpc::Status)>) override;
+      void runQuantizedModel(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response, ::grpc::ClientUnaryReactor* reactor) override;
      private:
       friend class Stub;
       explicit async(Stub* stub): stub_(stub) { }
@@ -651,6 +671,8 @@ class CfgService final {
     ::grpc::ClientAsyncResponseReader< ::rp4::LoadNeuronPrimitiveContextResp>* PrepareAsyncloadNeuronPrimitiveContextRaw(::grpc::ClientContext* context, const ::rp4::LoadNeuronPrimitiveContextReq& request, ::grpc::CompletionQueue* cq) override;
     ::grpc::ClientAsyncResponseReader< ::rp4::ClearNeuronPrimitiveContextsResp>* AsyncclearNeuronPrimitiveContextsRaw(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq& request, ::grpc::CompletionQueue* cq) override;
     ::grpc::ClientAsyncResponseReader< ::rp4::ClearNeuronPrimitiveContextsResp>* PrepareAsyncclearNeuronPrimitiveContextsRaw(::grpc::ClientContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq& request, ::grpc::CompletionQueue* cq) override;
+    ::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>* AsyncrunQuantizedModelRaw(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) override;
+    ::grpc::ClientAsyncResponseReader< ::rp4::RunQuantizedModelResp>* PrepareAsyncrunQuantizedModelRaw(::grpc::ClientContext* context, const ::rp4::RunQuantizedModelReq& request, ::grpc::CompletionQueue* cq) override;
     const ::grpc::internal::RpcMethod rpcmethod_setMetadata_;
     const ::grpc::internal::RpcMethod rpcmethod_initParserLevel_;
     const ::grpc::internal::RpcMethod rpcmethod_modParserEntry_;
@@ -677,6 +699,7 @@ class CfgService final {
     const ::grpc::internal::RpcMethod rpcmethod_clearExpTable_;
     const ::grpc::internal::RpcMethod rpcmethod_loadNeuronPrimitiveContext_;
     const ::grpc::internal::RpcMethod rpcmethod_clearNeuronPrimitiveContexts_;
+    const ::grpc::internal::RpcMethod rpcmethod_runQuantizedModel_;
   };
   static std::unique_ptr<Stub> NewStub(const std::shared_ptr< ::grpc::ChannelInterface>& channel, const ::grpc::StubOptions& options = ::grpc::StubOptions());
 
@@ -719,6 +742,7 @@ class CfgService final {
     // ***** neuron primitives ******
     virtual ::grpc::Status loadNeuronPrimitiveContext(::grpc::ServerContext* context, const ::rp4::LoadNeuronPrimitiveContextReq* request, ::rp4::LoadNeuronPrimitiveContextResp* response);
     virtual ::grpc::Status clearNeuronPrimitiveContexts(::grpc::ServerContext* context, const ::rp4::ClearNeuronPrimitiveContextsReq* request, ::rp4::ClearNeuronPrimitiveContextsResp* response);
+    virtual ::grpc::Status runQuantizedModel(::grpc::ServerContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response);
   };
   template <class BaseClass>
   class WithAsyncMethod_setMetadata : public BaseClass {
@@ -1240,7 +1264,27 @@ class CfgService final {
       ::grpc::Service::RequestAsyncUnary(25, context, request, response, new_call_cq, notification_cq, tag);
     }
   };
-  typedef WithAsyncMethod_setMetadata<WithAsyncMethod_initParserLevel<WithAsyncMethod_modParserEntry<WithAsyncMethod_clearParser<WithAsyncMethod_insertRelationExp<WithAsyncMethod_clearRelationExp<WithAsyncMethod_clearResMap<WithAsyncMethod_modResMap<WithAsyncMethod_setDefaultGateEntry<WithAsyncMethod_setNoTable<WithAsyncMethod_setActionProc<WithAsyncMethod_setMemConfig<WithAsyncMethod_setFieldInfo<WithAsyncMethod_clearOldConfig<WithAsyncMethod_setMissActId<WithAsyncMethod_insertSramEntry<WithAsyncMethod_insertTcamEntry<WithAsyncMethod_insertAction<WithAsyncMethod_clearAction<WithAsyncMethod_delAction<WithAsyncMethod_loadSigmoidTable<WithAsyncMethod_clearSigmoidTable<WithAsyncMethod_loadExpTable<WithAsyncMethod_clearExpTable<WithAsyncMethod_loadNeuronPrimitiveContext<WithAsyncMethod_clearNeuronPrimitiveContexts<Service > > > > > > > > > > > > > > > > > > > > > > > > > > AsyncService;
+  template <class BaseClass>
+  class WithAsyncMethod_runQuantizedModel : public BaseClass {
+   private:
+    void BaseClassMustBeDerivedFromService(const Service* /*service*/) {}
+   public:
+    WithAsyncMethod_runQuantizedModel() {
+      ::grpc::Service::MarkMethodAsync(26);
+    }
+    ~WithAsyncMethod_runQuantizedModel() override {
+      BaseClassMustBeDerivedFromService(this);
+    }
+    // disable synchronous version of this method
+    ::grpc::Status runQuantizedModel(::grpc::ServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/) override {
+      abort();
+      return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+    }
+    void RequestrunQuantizedModel(::grpc::ServerContext* context, ::rp4::RunQuantizedModelReq* request, ::grpc::ServerAsyncResponseWriter< ::rp4::RunQuantizedModelResp>* response, ::grpc::CompletionQueue* new_call_cq, ::grpc::ServerCompletionQueue* notification_cq, void *tag) {
+      ::grpc::Service::RequestAsyncUnary(26, context, request, response, new_call_cq, notification_cq, tag);
+    }
+  };
+  typedef WithAsyncMethod_setMetadata<WithAsyncMethod_initParserLevel<WithAsyncMethod_modParserEntry<WithAsyncMethod_clearParser<WithAsyncMethod_insertRelationExp<WithAsyncMethod_clearRelationExp<WithAsyncMethod_clearResMap<WithAsyncMethod_modResMap<WithAsyncMethod_setDefaultGateEntry<WithAsyncMethod_setNoTable<WithAsyncMethod_setActionProc<WithAsyncMethod_setMemConfig<WithAsyncMethod_setFieldInfo<WithAsyncMethod_clearOldConfig<WithAsyncMethod_setMissActId<WithAsyncMethod_insertSramEntry<WithAsyncMethod_insertTcamEntry<WithAsyncMethod_insertAction<WithAsyncMethod_clearAction<WithAsyncMethod_delAction<WithAsyncMethod_loadSigmoidTable<WithAsyncMethod_clearSigmoidTable<WithAsyncMethod_loadExpTable<WithAsyncMethod_clearExpTable<WithAsyncMethod_loadNeuronPrimitiveContext<WithAsyncMethod_clearNeuronPrimitiveContexts<WithAsyncMethod_runQuantizedModel<Service > > > > > > > > > > > > > > > > > > > > > > > > > > > AsyncService;
   template <class BaseClass>
   class WithCallbackMethod_setMetadata : public BaseClass {
    private:
@@ -1943,7 +1987,34 @@ class CfgService final {
     virtual ::grpc::ServerUnaryReactor* clearNeuronPrimitiveContexts(
       ::grpc::CallbackServerContext* /*context*/, const ::rp4::ClearNeuronPrimitiveContextsReq* /*request*/, ::rp4::ClearNeuronPrimitiveContextsResp* /*response*/)  { return nullptr; }
   };
-  typedef WithCallbackMethod_setMetadata<WithCallbackMethod_initParserLevel<WithCallbackMethod_modParserEntry<WithCallbackMethod_clearParser<WithCallbackMethod_insertRelationExp<WithCallbackMethod_clearRelationExp<WithCallbackMethod_clearResMap<WithCallbackMethod_modResMap<WithCallbackMethod_setDefaultGateEntry<WithCallbackMethod_setNoTable<WithCallbackMethod_setActionProc<WithCallbackMethod_setMemConfig<WithCallbackMethod_setFieldInfo<WithCallbackMethod_clearOldConfig<WithCallbackMethod_setMissActId<WithCallbackMethod_insertSramEntry<WithCallbackMethod_insertTcamEntry<WithCallbackMethod_insertAction<WithCallbackMethod_clearAction<WithCallbackMethod_delAction<WithCallbackMethod_loadSigmoidTable<WithCallbackMethod_clearSigmoidTable<WithCallbackMethod_loadExpTable<WithCallbackMethod_clearExpTable<WithCallbackMethod_loadNeuronPrimitiveContext<WithCallbackMethod_clearNeuronPrimitiveContexts<Service > > > > > > > > > > > > > > > > > > > > > > > > > > CallbackService;
+  template <class BaseClass>
+  class WithCallbackMethod_runQuantizedModel : public BaseClass {
+   private:
+    void BaseClassMustBeDerivedFromService(const Service* /*service*/) {}
+   public:
+    WithCallbackMethod_runQuantizedModel() {
+      ::grpc::Service::MarkMethodCallback(26,
+          new ::grpc::internal::CallbackUnaryHandler< ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp>(
+            [this](
+                   ::grpc::CallbackServerContext* context, const ::rp4::RunQuantizedModelReq* request, ::rp4::RunQuantizedModelResp* response) { return this->runQuantizedModel(context, request, response); }));}
+    void SetMessageAllocatorFor_runQuantizedModel(
+        ::grpc::MessageAllocator< ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp>* allocator) {
+      ::grpc::internal::MethodHandler* const handler = ::grpc::Service::GetHandler(26);
+      static_cast<::grpc::internal::CallbackUnaryHandler< ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp>*>(handler)
+              ->SetMessageAllocator(allocator);
+    }
+    ~WithCallbackMethod_runQuantizedModel() override {
+      BaseClassMustBeDerivedFromService(this);
+    }
+    // disable synchronous version of this method
+    ::grpc::Status runQuantizedModel(::grpc::ServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/) override {
+      abort();
+      return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+    }
+    virtual ::grpc::ServerUnaryReactor* runQuantizedModel(
+      ::grpc::CallbackServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/)  { return nullptr; }
+  };
+  typedef WithCallbackMethod_setMetadata<WithCallbackMethod_initParserLevel<WithCallbackMethod_modParserEntry<WithCallbackMethod_clearParser<WithCallbackMethod_insertRelationExp<WithCallbackMethod_clearRelationExp<WithCallbackMethod_clearResMap<WithCallbackMethod_modResMap<WithCallbackMethod_setDefaultGateEntry<WithCallbackMethod_setNoTable<WithCallbackMethod_setActionProc<WithCallbackMethod_setMemConfig<WithCallbackMethod_setFieldInfo<WithCallbackMethod_clearOldConfig<WithCallbackMethod_setMissActId<WithCallbackMethod_insertSramEntry<WithCallbackMethod_insertTcamEntry<WithCallbackMethod_insertAction<WithCallbackMethod_clearAction<WithCallbackMethod_delAction<WithCallbackMethod_loadSigmoidTable<WithCallbackMethod_clearSigmoidTable<WithCallbackMethod_loadExpTable<WithCallbackMethod_clearExpTable<WithCallbackMethod_loadNeuronPrimitiveContext<WithCallbackMethod_clearNeuronPrimitiveContexts<WithCallbackMethod_runQuantizedModel<Service > > > > > > > > > > > > > > > > > > > > > > > > > > > CallbackService;
   typedef CallbackService ExperimentalCallbackService;
   template <class BaseClass>
   class WithGenericMethod_setMetadata : public BaseClass {
@@ -2383,6 +2454,23 @@ class CfgService final {
     }
     // disable synchronous version of this method
     ::grpc::Status clearNeuronPrimitiveContexts(::grpc::ServerContext* /*context*/, const ::rp4::ClearNeuronPrimitiveContextsReq* /*request*/, ::rp4::ClearNeuronPrimitiveContextsResp* /*response*/) override {
+      abort();
+      return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+    }
+  };
+  template <class BaseClass>
+  class WithGenericMethod_runQuantizedModel : public BaseClass {
+   private:
+    void BaseClassMustBeDerivedFromService(const Service* /*service*/) {}
+   public:
+    WithGenericMethod_runQuantizedModel() {
+      ::grpc::Service::MarkMethodGeneric(26);
+    }
+    ~WithGenericMethod_runQuantizedModel() override {
+      BaseClassMustBeDerivedFromService(this);
+    }
+    // disable synchronous version of this method
+    ::grpc::Status runQuantizedModel(::grpc::ServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/) override {
       abort();
       return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
     }
@@ -2905,6 +2993,26 @@ class CfgService final {
     }
     void RequestclearNeuronPrimitiveContexts(::grpc::ServerContext* context, ::grpc::ByteBuffer* request, ::grpc::ServerAsyncResponseWriter< ::grpc::ByteBuffer>* response, ::grpc::CompletionQueue* new_call_cq, ::grpc::ServerCompletionQueue* notification_cq, void *tag) {
       ::grpc::Service::RequestAsyncUnary(25, context, request, response, new_call_cq, notification_cq, tag);
+    }
+  };
+  template <class BaseClass>
+  class WithRawMethod_runQuantizedModel : public BaseClass {
+   private:
+    void BaseClassMustBeDerivedFromService(const Service* /*service*/) {}
+   public:
+    WithRawMethod_runQuantizedModel() {
+      ::grpc::Service::MarkMethodRaw(26);
+    }
+    ~WithRawMethod_runQuantizedModel() override {
+      BaseClassMustBeDerivedFromService(this);
+    }
+    // disable synchronous version of this method
+    ::grpc::Status runQuantizedModel(::grpc::ServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/) override {
+      abort();
+      return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+    }
+    void RequestrunQuantizedModel(::grpc::ServerContext* context, ::grpc::ByteBuffer* request, ::grpc::ServerAsyncResponseWriter< ::grpc::ByteBuffer>* response, ::grpc::CompletionQueue* new_call_cq, ::grpc::ServerCompletionQueue* notification_cq, void *tag) {
+      ::grpc::Service::RequestAsyncUnary(26, context, request, response, new_call_cq, notification_cq, tag);
     }
   };
   template <class BaseClass>
@@ -3477,6 +3585,28 @@ class CfgService final {
       return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
     }
     virtual ::grpc::ServerUnaryReactor* clearNeuronPrimitiveContexts(
+      ::grpc::CallbackServerContext* /*context*/, const ::grpc::ByteBuffer* /*request*/, ::grpc::ByteBuffer* /*response*/)  { return nullptr; }
+  };
+  template <class BaseClass>
+  class WithRawCallbackMethod_runQuantizedModel : public BaseClass {
+   private:
+    void BaseClassMustBeDerivedFromService(const Service* /*service*/) {}
+   public:
+    WithRawCallbackMethod_runQuantizedModel() {
+      ::grpc::Service::MarkMethodRawCallback(26,
+          new ::grpc::internal::CallbackUnaryHandler< ::grpc::ByteBuffer, ::grpc::ByteBuffer>(
+            [this](
+                   ::grpc::CallbackServerContext* context, const ::grpc::ByteBuffer* request, ::grpc::ByteBuffer* response) { return this->runQuantizedModel(context, request, response); }));
+    }
+    ~WithRawCallbackMethod_runQuantizedModel() override {
+      BaseClassMustBeDerivedFromService(this);
+    }
+    // disable synchronous version of this method
+    ::grpc::Status runQuantizedModel(::grpc::ServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/) override {
+      abort();
+      return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+    }
+    virtual ::grpc::ServerUnaryReactor* runQuantizedModel(
       ::grpc::CallbackServerContext* /*context*/, const ::grpc::ByteBuffer* /*request*/, ::grpc::ByteBuffer* /*response*/)  { return nullptr; }
   };
   template <class BaseClass>
@@ -4181,9 +4311,36 @@ class CfgService final {
     // replace default version of method with streamed unary
     virtual ::grpc::Status StreamedclearNeuronPrimitiveContexts(::grpc::ServerContext* context, ::grpc::ServerUnaryStreamer< ::rp4::ClearNeuronPrimitiveContextsReq,::rp4::ClearNeuronPrimitiveContextsResp>* server_unary_streamer) = 0;
   };
-  typedef WithStreamedUnaryMethod_setMetadata<WithStreamedUnaryMethod_initParserLevel<WithStreamedUnaryMethod_modParserEntry<WithStreamedUnaryMethod_clearParser<WithStreamedUnaryMethod_insertRelationExp<WithStreamedUnaryMethod_clearRelationExp<WithStreamedUnaryMethod_clearResMap<WithStreamedUnaryMethod_modResMap<WithStreamedUnaryMethod_setDefaultGateEntry<WithStreamedUnaryMethod_setNoTable<WithStreamedUnaryMethod_setActionProc<WithStreamedUnaryMethod_setMemConfig<WithStreamedUnaryMethod_setFieldInfo<WithStreamedUnaryMethod_clearOldConfig<WithStreamedUnaryMethod_setMissActId<WithStreamedUnaryMethod_insertSramEntry<WithStreamedUnaryMethod_insertTcamEntry<WithStreamedUnaryMethod_insertAction<WithStreamedUnaryMethod_clearAction<WithStreamedUnaryMethod_delAction<WithStreamedUnaryMethod_loadSigmoidTable<WithStreamedUnaryMethod_clearSigmoidTable<WithStreamedUnaryMethod_loadExpTable<WithStreamedUnaryMethod_clearExpTable<WithStreamedUnaryMethod_loadNeuronPrimitiveContext<WithStreamedUnaryMethod_clearNeuronPrimitiveContexts<Service > > > > > > > > > > > > > > > > > > > > > > > > > > StreamedUnaryService;
+  template <class BaseClass>
+  class WithStreamedUnaryMethod_runQuantizedModel : public BaseClass {
+   private:
+    void BaseClassMustBeDerivedFromService(const Service* /*service*/) {}
+   public:
+    WithStreamedUnaryMethod_runQuantizedModel() {
+      ::grpc::Service::MarkMethodStreamed(26,
+        new ::grpc::internal::StreamedUnaryHandler<
+          ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp>(
+            [this](::grpc::ServerContext* context,
+                   ::grpc::ServerUnaryStreamer<
+                     ::rp4::RunQuantizedModelReq, ::rp4::RunQuantizedModelResp>* streamer) {
+                       return this->StreamedrunQuantizedModel(context,
+                         streamer);
+                  }));
+    }
+    ~WithStreamedUnaryMethod_runQuantizedModel() override {
+      BaseClassMustBeDerivedFromService(this);
+    }
+    // disable regular version of this method
+    ::grpc::Status runQuantizedModel(::grpc::ServerContext* /*context*/, const ::rp4::RunQuantizedModelReq* /*request*/, ::rp4::RunQuantizedModelResp* /*response*/) override {
+      abort();
+      return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+    }
+    // replace default version of method with streamed unary
+    virtual ::grpc::Status StreamedrunQuantizedModel(::grpc::ServerContext* context, ::grpc::ServerUnaryStreamer< ::rp4::RunQuantizedModelReq,::rp4::RunQuantizedModelResp>* server_unary_streamer) = 0;
+  };
+  typedef WithStreamedUnaryMethod_setMetadata<WithStreamedUnaryMethod_initParserLevel<WithStreamedUnaryMethod_modParserEntry<WithStreamedUnaryMethod_clearParser<WithStreamedUnaryMethod_insertRelationExp<WithStreamedUnaryMethod_clearRelationExp<WithStreamedUnaryMethod_clearResMap<WithStreamedUnaryMethod_modResMap<WithStreamedUnaryMethod_setDefaultGateEntry<WithStreamedUnaryMethod_setNoTable<WithStreamedUnaryMethod_setActionProc<WithStreamedUnaryMethod_setMemConfig<WithStreamedUnaryMethod_setFieldInfo<WithStreamedUnaryMethod_clearOldConfig<WithStreamedUnaryMethod_setMissActId<WithStreamedUnaryMethod_insertSramEntry<WithStreamedUnaryMethod_insertTcamEntry<WithStreamedUnaryMethod_insertAction<WithStreamedUnaryMethod_clearAction<WithStreamedUnaryMethod_delAction<WithStreamedUnaryMethod_loadSigmoidTable<WithStreamedUnaryMethod_clearSigmoidTable<WithStreamedUnaryMethod_loadExpTable<WithStreamedUnaryMethod_clearExpTable<WithStreamedUnaryMethod_loadNeuronPrimitiveContext<WithStreamedUnaryMethod_clearNeuronPrimitiveContexts<WithStreamedUnaryMethod_runQuantizedModel<Service > > > > > > > > > > > > > > > > > > > > > > > > > > > StreamedUnaryService;
   typedef Service SplitStreamedService;
-  typedef WithStreamedUnaryMethod_setMetadata<WithStreamedUnaryMethod_initParserLevel<WithStreamedUnaryMethod_modParserEntry<WithStreamedUnaryMethod_clearParser<WithStreamedUnaryMethod_insertRelationExp<WithStreamedUnaryMethod_clearRelationExp<WithStreamedUnaryMethod_clearResMap<WithStreamedUnaryMethod_modResMap<WithStreamedUnaryMethod_setDefaultGateEntry<WithStreamedUnaryMethod_setNoTable<WithStreamedUnaryMethod_setActionProc<WithStreamedUnaryMethod_setMemConfig<WithStreamedUnaryMethod_setFieldInfo<WithStreamedUnaryMethod_clearOldConfig<WithStreamedUnaryMethod_setMissActId<WithStreamedUnaryMethod_insertSramEntry<WithStreamedUnaryMethod_insertTcamEntry<WithStreamedUnaryMethod_insertAction<WithStreamedUnaryMethod_clearAction<WithStreamedUnaryMethod_delAction<WithStreamedUnaryMethod_loadSigmoidTable<WithStreamedUnaryMethod_clearSigmoidTable<WithStreamedUnaryMethod_loadExpTable<WithStreamedUnaryMethod_clearExpTable<WithStreamedUnaryMethod_loadNeuronPrimitiveContext<WithStreamedUnaryMethod_clearNeuronPrimitiveContexts<Service > > > > > > > > > > > > > > > > > > > > > > > > > > StreamedService;
+  typedef WithStreamedUnaryMethod_setMetadata<WithStreamedUnaryMethod_initParserLevel<WithStreamedUnaryMethod_modParserEntry<WithStreamedUnaryMethod_clearParser<WithStreamedUnaryMethod_insertRelationExp<WithStreamedUnaryMethod_clearRelationExp<WithStreamedUnaryMethod_clearResMap<WithStreamedUnaryMethod_modResMap<WithStreamedUnaryMethod_setDefaultGateEntry<WithStreamedUnaryMethod_setNoTable<WithStreamedUnaryMethod_setActionProc<WithStreamedUnaryMethod_setMemConfig<WithStreamedUnaryMethod_setFieldInfo<WithStreamedUnaryMethod_clearOldConfig<WithStreamedUnaryMethod_setMissActId<WithStreamedUnaryMethod_insertSramEntry<WithStreamedUnaryMethod_insertTcamEntry<WithStreamedUnaryMethod_insertAction<WithStreamedUnaryMethod_clearAction<WithStreamedUnaryMethod_delAction<WithStreamedUnaryMethod_loadSigmoidTable<WithStreamedUnaryMethod_clearSigmoidTable<WithStreamedUnaryMethod_loadExpTable<WithStreamedUnaryMethod_clearExpTable<WithStreamedUnaryMethod_loadNeuronPrimitiveContext<WithStreamedUnaryMethod_clearNeuronPrimitiveContexts<WithStreamedUnaryMethod_runQuantizedModel<Service > > > > > > > > > > > > > > > > > > > > > > > > > > > StreamedService;
 };
 
 }  // namespace rp4

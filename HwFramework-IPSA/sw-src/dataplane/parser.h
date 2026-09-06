@@ -288,6 +288,8 @@ public:
         parser_levels = new ParserStage[4];
     }
 
+    bool is_active() const { return if_work != 0; }
+
     void init_parser_level(int parser_level) {
         LOG(INFO) << "Parser level initiated: " << parser_level;
         needed_parser_level = parser_level;

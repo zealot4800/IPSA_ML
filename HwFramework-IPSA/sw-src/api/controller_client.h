@@ -74,6 +74,16 @@ namespace api {
             ctx_msg->set_inputsaresigned(ctx.inputs_are_signed);
             ctx_msg->set_weightsaresigned(ctx.weights_are_signed);
             ctx_msg->set_activation(get_activation(ctx.activation));
+            ctx_msg->set_poweroftwoweights(ctx.power_of_two_weights);
+            for (auto exponent : ctx.input_scale_exponents) {
+                ctx_msg->add_inputscaleexponents(exponent);
+            }
+            ctx_msg->set_accumulatorscaleexponent(ctx.accumulator_scale_exponent);
+            ctx_msg->set_accumulatorbitwidth(ctx.accumulator_bitwidth);
+            ctx_msg->set_outputscaleexponent(ctx.output_scale_exponent);
+            ctx_msg->set_nearestevenrounding(ctx.nearest_even_rounding);
+            ctx_msg->set_saturatingarithmetic(ctx.saturating_arithmetic);
+            ctx_msg->set_classification(static_cast<rp4::ClassificationFunction>(ctx.classification));
             for (auto weight : ctx.weights) {
                 ctx_msg->add_weights(weight);
             }
@@ -180,6 +190,25 @@ namespace api {
                 return 0;
             }
             return response.res() == rp4::Res::OK ? 1 : 0;
+        }
+
+        bool run_quantized_model(const std::vector<int32_t>& features,
+                                 uint32_t& prediction, std::string& error) {
+            rp4::RunQuantizedModelReq request;
+            for (auto feature : features) request.add_features(feature);
+            rp4::RunQuantizedModelResp response;
+            ClientContext context;
+            Status status = stub_->runQuantizedModel(&context, request, &response);
+            if (!status.ok()) {
+                error = status.error_message();
+                return false;
+            }
+            if (response.res() != rp4::Res::OK) {
+                error = response.error();
+                return false;
+            }
+            prediction = response.prediction();
+            return true;
         }
 
         RC init_parser_level(int proc_id, int parser_level) {

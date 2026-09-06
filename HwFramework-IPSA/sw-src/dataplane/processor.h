@@ -34,9 +34,11 @@ public:
     }
 
     void process_packet(PHV * phv) const{
-        parser->parse(phv);
-        if(phv->next_proc_id == -1) {
-            return;
+        if (parser->is_active()) {
+            parser->parse(phv);
+            if(phv->next_proc_id == -1) {
+                return;
+            }
         }
         gateway->execute(phv);
         switch (phv->next_op.type) {

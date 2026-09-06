@@ -93,6 +93,27 @@ void extract_neuron_primitives(json j, api::CfgClient & cfg) {
         ctx.output_shift = ctx_json.value("output_shift", 0);
         ctx.inputs_are_signed = ctx_json.value("inputs_signed", true);
         ctx.weights_are_signed = ctx_json.value("weights_signed", true);
+        const std::string weight_encoding = ctx_json.value("weight_encoding", std::string(""));
+        if (!weight_encoding.empty() && weight_encoding != "pow2_code_v1") {
+            throw std::runtime_error("unsupported neuron weight encoding: " + weight_encoding);
+        }
+        ctx.power_of_two_weights = weight_encoding == "pow2_code_v1";
+        if (ctx.power_of_two_weights) {
+            ctx.input_scale_exponents = ctx_json.at("input_scale_exponents").get<std::vector<int32_t>>();
+            ctx.accumulator_scale_exponent = ctx_json.at("accumulator_scale_exponent").get<int32_t>();
+            ctx.accumulator_bitwidth = ctx_json.at("accumulator_bitwidth").get<uint32_t>();
+            ctx.output_scale_exponent = ctx_json.at("output_scale_exponent").get<int32_t>();
+            ctx.nearest_even_rounding = ctx_json.at("rounding").get<std::string>() == "nearest_even";
+            ctx.saturating_arithmetic = ctx_json.at("overflow").get<std::string>() == "saturate";
+        }
+        const std::string classification = ctx_json.value("classification", std::string("none"));
+        if (classification == "binary_threshold") {
+            ctx.classification = ClassificationFunction::BINARY_THRESHOLD;
+        } else if (classification == "multiclass_argmax") {
+            ctx.classification = ClassificationFunction::MULTICLASS_ARGMAX;
+        } else if (classification != "none") {
+            throw std::runtime_error("unsupported classification function: " + classification);
+        }
         std::string activation_str = ctx_json.value("activation", std::string(""));
         if (!activation_str.empty()) {
             ctx.activation = get_activation_function(activation_str);
@@ -112,10 +133,15 @@ void extract_neuron_primitives(json j, api::CfgClient & cfg) {
         if (ctx_json.contains("biases")) {
             size_t bias_index = 0;
             for (auto &bias : ctx_json.at("biases")) {
-                ctx.biases.push_back(parse_neuron_fixed_point(bias,
-                                                              ctx.context_id,
-                                                              "bias",
-                                                              bias_index++));
+                if (ctx.power_of_two_weights) {
+                    ctx.biases.push_back(bias.get<int64_t>());
+                    ++bias_index;
+                } else {
+                    ctx.biases.push_back(parse_neuron_fixed_point(bias,
+                                                                  ctx.context_id,
+                                                                  "bias",
+                                                                  bias_index++));
+                }
             }
         }
 
@@ -124,13 +150,13 @@ void extract_neuron_primitives(json j, api::CfgClient & cfg) {
             LOG(ERROR) << "neuron primitive context " << ctx.context_id
                        << " weight count mismatch. expected " << expected_weights
                        << " actual " << ctx.weights.size();
-            continue;
+            throw std::runtime_error("neuron primitive weight count mismatch");
         }
         if (ctx.biases.size() != ctx.num_neurons) {
             LOG(ERROR) << "neuron primitive context " << ctx.context_id
                        << " bias count mismatch. expected " << ctx.num_neurons
                        << " actual " << ctx.biases.size();
-            continue;
+            throw std::runtime_error("neuron primitive bias count mismatch");
         }
 
 #ifdef NO_CFG
@@ -140,6 +166,9 @@ void extract_neuron_primitives(json j, api::CfgClient & cfg) {
 #endif
         std::cout << "neuron primitive context " << ctx.context_id
                   << (ok ? " loaded" : " failed") << std::endl;
+        if (!ok) {
+            throw std::runtime_error("dataplane rejected neuron primitive context " + std::to_string(ctx.context_id));
+        }
     }
 }
 

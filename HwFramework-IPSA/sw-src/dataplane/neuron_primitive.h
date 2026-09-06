@@ -17,6 +17,12 @@ enum class ActivationFunction {
     SOFTMAX = 3
 };
 
+enum class ClassificationFunction {
+    NONE = 0,
+    BINARY_THRESHOLD = 1,
+    MULTICLASS_ARGMAX = 2
+};
+
 struct NeuronPrimitiveContext {
     uint16_t context_id = 0;
     uint32_t num_inputs = 0;
@@ -27,8 +33,16 @@ struct NeuronPrimitiveContext {
     bool inputs_are_signed = true;
     bool weights_are_signed = true;
     std::vector<int32_t> weights;
-    std::vector<int32_t> biases;
+    std::vector<int64_t> biases;
     ActivationFunction activation = ActivationFunction::NONE;
+    bool power_of_two_weights = false;
+    std::vector<int32_t> input_scale_exponents;
+    int32_t accumulator_scale_exponent = 0;
+    uint32_t accumulator_bitwidth = 40;
+    int32_t output_scale_exponent = 0;
+    bool nearest_even_rounding = true;
+    bool saturating_arithmetic = true;
+    ClassificationFunction classification = ClassificationFunction::NONE;
 };
 
 class NeuronPrimitiveManager {

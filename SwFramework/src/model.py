@@ -1,40 +1,53 @@
 from __future__ import annotations
 
-from config import TrainingConfig
+from typing import Any
+
+from config import Architecture, Training
 
 
-def build_mlp(input_dim: int, num_classes: int, training: TrainingConfig):
+def require_tensorflow():
     try:
         import tensorflow as tf
     except ModuleNotFoundError as exc:
-        if exc.name == "tensorflow":
-            message = (
-                "TensorFlow is required for training. Install dependencies with "
-                "`python3 -m pip install -r SwFramework/requirements.txt`, then run again."
-            )
-        else:
-            message = (
-                f"TensorFlow is installed but its internal dependency {exc.name!r} is missing. "
-                "Repair the environment with `python3 -m pip uninstall -y tensorflow tensorflow-cpu keras protobuf` "
-                "and then `python3 -m pip install -r SwFramework/requirements.txt`."
-            )
-        raise ModuleNotFoundError(message) from exc
+        raise ModuleNotFoundError("TensorFlow is required; install SwFramework/requirements.txt") from exc
+    return tf
 
-    tf.random.set_seed(training.random_seed)
 
-    model_layers = [tf.keras.layers.Input(shape=(input_dim,))]
-    for layer_config in training.hidden_layers:
-        model_layers.append(
-            tf.keras.layers.Dense(layer_config.units, activation=layer_config.activation)
-        )
-        if layer_config.dropout > 0:
-            model_layers.append(tf.keras.layers.Dropout(layer_config.dropout))
-    model_layers.append(tf.keras.layers.Dense(num_classes, activation="softmax"))
+def output_spec(task_type: str, class_count: int) -> tuple[int, str, str]:
+    if task_type == "binary_classification":
+        return 1, "sigmoid", "binary_crossentropy"
+    if task_type == "multiclass_classification":
+        if class_count < 3:
+            raise ValueError("Multiclass classification requires at least three classes")
+        return class_count, "softmax", "sparse_categorical_crossentropy"
+    raise ValueError(f"Unsupported classification task: {task_type!r}")
 
-    model = tf.keras.Sequential(model_layers)
+
+def build_mlp(
+    input_dim: int,
+    task_type: str,
+    class_count: int,
+    training: Training,
+    architecture: Architecture,
+    learning_rate: float | None = None,
+):
+    tf = require_tensorflow()
+    tf.keras.utils.set_random_seed(training.random_seed)
+    layers: list[Any] = [tf.keras.layers.Input(shape=(input_dim,), name="features")]
+    for index, width in enumerate(architecture.hidden_widths):
+        layers.append(tf.keras.layers.Dense(width, activation=training.activation, name=f"hidden_{index}"))
+        if training.dropout:
+            layers.append(tf.keras.layers.Dropout(training.dropout, name=f"dropout_{index}"))
+    units, activation, loss = output_spec(task_type, class_count)
+    layers.append(tf.keras.layers.Dense(units, activation=activation, name="output"))
+    model = tf.keras.Sequential(layers, name="mlp")
     model.compile(
-        optimizer="adam",
-        loss="sparse_categorical_crossentropy",
+        optimizer=tf.keras.optimizers.Adam(learning_rate=learning_rate or training.learning_rate),
+        loss=loss,
         metrics=["accuracy"],
     )
     return model
+
+
+def dense_layers(model: Any) -> list[Any]:
+    return [layer for layer in model.layers if len(layer.get_weights()) == 2]

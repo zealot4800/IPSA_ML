@@ -1,65 +1,40 @@
 # MlCompiler
 
-`ml_compiler` is a small C++ utility that reads a JSON manifest exported from a trained Keras model and emits the two overlay files used by the IPSA neuron pipeline: `metadata_context.json` and `processor.json`.
+`ml_compiler` consumes one selected `SwFramework` package directory. The package must contain `graph.json` and `params.npz` in software graph schema `3.0.0`. It reads feature order, dimensions, power-of-two weight codes, integer biases, scales, widths, rounding/saturation, and classification semantics without changing them.
 
-The current allocator balances the Dense layers across all 12 processor stages so each stage carries only a small chunk of the model.
-
-Weights and biases are emitted as signed 16-bit integer values with `weights_quantization_bits = 16` and `biases_quantization_bits = 16`.
-
-## Build
-
-The target is added to the normal `HwFramework-IPSA` CMake build:
+The behavioral target is [target.json](../../target.json). Its timing is intentionally unknown: successful compilation means that the behavioral processor, parameter, and metadata capacities fit, not that an FPGA implementation is feasible.
 
 ```bash
-cmake -S /home/zealot/ResarchWork/DataPlaneML/HwFramework-IPSA -B /home/zealot/ResarchWork/DataPlaneML/HwFramework-IPSA/build_ml
-cmake --build /home/zealot/ResarchWork/DataPlaneML/HwFramework-IPSA/build_ml --target ml_compiler -j
-```
+cmake -S HwFramework-IPSA -B HwFramework-IPSA/build
+cmake --build HwFramework-IPSA/build --target ml_compiler ctrl_init_dataplane -j
 
-## Run
-
-```bash
-./build_ml/bin/ml_compiler <model_manifest.json> [output_dir]
-```
-
-From this repository layout, after exporting from `SwFramework`, run:
-
-```bash
 HwFramework-IPSA/build/bin/ml_compiler \
-  SwFramework/saved_models/manifests/CIC-IDS-2018-PCAPS1-f10_p1_mlp_manifest.json \
-  HwFramework-IPSA/sw-src/tables
+  SwFramework/outputs/<dataset>/<run-id> \
+  HwFramework-IPSA/build/model-overlay \
+  HwFramework-IPSA/target.json
 ```
 
-This maps the Dense layers into the IPSA neuron pipeline and writes the overlay
-JSON files consumed by the dataplane/controller.
+The output remains controller-compatible: `metadata_context.json` contains model I/O metadata and neuron contexts, while `processor.json` contains only active model processors. Merge these over an existing forwarding configuration, leaving unused/reserved processors intact:
 
-## Input
-
-The compiler expects a JSON manifest with a top-level `layers` array. Each Dense layer entry should provide:
-
-```text
-{
-	"model_name": "nsl_kdd_model",
-	"source_model": "SwFramework/saved_models/nsl_kdd_model.keras",
-	"layers": [
-		{
-			"type": "Dense",
-			"input_neurons": 16,
-			"output_neurons": 16,
-			"activation": "relu",
-			"weights": [[...]],
-			"biases": [...]
-		}
-	]
-}
+```bash
+python3 HwFramework-IPSA/scripts/merge_neuron_tables.py \
+  --base HwFramework-IPSA/build/classifier_ipbm.json \
+  --overlay HwFramework-IPSA/build/model-overlay/metadata_context.json \
+  --overlay HwFramework-IPSA/build/model-overlay/processor.json \
+  --output HwFramework-IPSA/build/model_dataplane.json
 ```
 
-## Output
+Stop inference traffic before loading the complete merged configuration, then use the existing controller:
 
-The generated files are:
+```bash
+HwFramework-IPSA/build/bin/ctrl_init_dataplane HwFramework-IPSA/build/model_dataplane.json
+```
 
-- `metadata_context.json` with `metadata` and `neuron_primitive_contexts`
-- `processor.json` with the processor overlays
+Inputs are already-preprocessed signed 16-bit integers in the exact `model_io.input.feature_order` order, packed most-significant bit first into the configured input metadata header. The final metadata header contains one unsigned 16-bit class index; `model_io.prediction.class_mapping` defines its label. The compiler rejects unsupported operations, unsafe widths/shifts, input splitting, cross-block argmax, or capacity overflow instead of approximating them.
 
-The balanced plan used for the NSL-KDD model splits the 16->8->4->1 Dense stack into 12 active stages, so every processor entry in `processor.json` does real work.
+For ordinary evaluation with real quantized vectors, put one comma- or whitespace-separated vector per line and pass it while loading. The controller sends each vector through the configured IPSA `Pipeline` and prints one class index per line:
 
-If you pass a legacy text summary instead of JSON, the tool still writes the old flat report mode for compatibility.
+```bash
+HwFramework-IPSA/build/bin/ctrl_init_dataplane \
+  HwFramework-IPSA/build/model_dataplane.json quantized_vectors.txt
+```

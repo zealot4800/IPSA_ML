@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "processor_count": 16,
+  "model_processor_ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  "forwarding_reserved_processor_ids": [12, 13, 14, 15],
+  "max_inputs_per_neuron_block": 256,
+  "max_neurons_per_neuron_block": 32,
+  "max_parameter_bytes": 1310720,
+  "forwarding_reserved_parameter_bytes": 327680,
+  "metadata_bytes": 512,
+  "forwarding_metadata_bytes": 20,
+  "input_bitwidth": 16,
+  "max_accumulator_bitwidth": 63,
+  "input_header_id": 30,
+  "hidden_header_id": 29,
+  "prediction_header_id": 28
+}

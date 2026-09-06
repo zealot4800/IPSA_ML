@@ -1,0 +1,12 @@
+dataset:
+  id: cicids
+  name: cicids-2017
+  task: attack_type_15class
+  directory: ids_traffic
+  files: {train: train.parquet, validation: validation.parquet, test: test.parquet}
+  target_column: label
+  task_type: multiclass_classification
+  feature_columns: []
+  categorical_columns: []
+  excluded_columns: [label]
+  label_mapping: {}

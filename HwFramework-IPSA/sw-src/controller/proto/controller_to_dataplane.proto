@@ -44,6 +44,7 @@ service CfgService {
   /****** neuron primitives *******/
   rpc loadNeuronPrimitiveContext (LoadNeuronPrimitiveContextReq) returns (LoadNeuronPrimitiveContextResp);
   rpc clearNeuronPrimitiveContexts (ClearNeuronPrimitiveContextsReq) returns (ClearNeuronPrimitiveContextsResp);
+  rpc runQuantizedModel (RunQuantizedModelReq) returns (RunQuantizedModelResp);
 
   
 }
@@ -491,6 +492,12 @@ enum ActivationFunction {
   ACT_SOFTMAX = 3;
 }
 
+enum ClassificationFunction {
+  CLASS_NONE = 0;
+  CLASS_BINARY_THRESHOLD = 1;
+  CLASS_MULTICLASS_ARGMAX = 2;
+}
+
 message NeuronPrimitiveContext {
   uint32 contextId = 1;
   uint32 numInputs = 2;
@@ -501,8 +508,16 @@ message NeuronPrimitiveContext {
   bool inputsAreSigned = 7;
   bool weightsAreSigned = 8;
   repeated sint32 weights = 9;
-  repeated sint32 biases = 10;
+  repeated sint64 biases = 10;
   ActivationFunction activation = 11;
+  bool powerOfTwoWeights = 12;
+  repeated sint32 inputScaleExponents = 13;
+  sint32 accumulatorScaleExponent = 14;
+  uint32 accumulatorBitwidth = 15;
+  sint32 outputScaleExponent = 16;
+  bool nearestEvenRounding = 17;
+  bool saturatingArithmetic = 18;
+  ClassificationFunction classification = 19;
 }
 
 message LoadNeuronPrimitiveContextReq {
@@ -518,6 +533,16 @@ message ClearNeuronPrimitiveContextsReq {
 
 message ClearNeuronPrimitiveContextsResp {
   Res res = 1;
+}
+
+message RunQuantizedModelReq {
+  repeated sint32 features = 1;
+}
+
+message RunQuantizedModelResp {
+  Res res = 1;
+  uint32 prediction = 2;
+  string error = 3;
 }
 
 /************** executor start *****************/

@@ -1,3 +1,15 @@
 /build
-/hw-u55c
-
+/hw-u55c/*
+!/hw-u55c/Makefile
+!/hw-u55c/README.md
+!/hw-u55c/xrt.ini
+!/hw-u55c/connectivity/
+!/hw-u55c/connectivity/*.cfg
+!/hw-u55c/host/
+!/hw-u55c/host/*.cpp
+!/hw-u55c/scripts/
+/hw-u55c/scripts/*
+!/hw-u55c/scripts/export_stream_mlp_header.py
+!/hw-u55c/src/
+!/hw-u55c/src/*.cpp
+!/hw-u55c/src/*.hpp

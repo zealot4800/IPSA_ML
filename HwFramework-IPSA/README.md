@@ -78,13 +78,15 @@ use the command below to update.
 sudo ip netns exec R2 ./bin/ctrl_init_dataplane <updated rp4 json>
 ```
 
-# Neuron-based primitive pipeline
-This repo ships a neural-classifier demo that exercises the neuron primitive blocks built into ipbm. The supporting JSON overlays live under `sw-src/tables/`:
+# Selected software-model pipeline
+This repo ships a neural-classifier demo that exercises the neuron primitive blocks built into ipbm. For selected `SwFramework` packages, use [`sw-src/MlCompiler/README.md`](sw-src/MlCompiler/README.md). The compiler reads the package's graph, encoded parameters, feature order, numerical contract, and class semantics directly; target capacities are centralized in [`target.json`](target.json).
+
+The supporting legacy demo JSON overlays live under `sw-src/tables/`:
 - `metadata_context.json` – extended metadata layout plus `neuron_primitive_contexts`.
 - `sigmoid_table.json` – sigmoid/activation lookup table.
 - `processor.json` – processors 0–9 that chain the neuron operations described in `neuron_primitive.md`. Processors 0–5 consume sliding 3-word windows so all eight feature words participate in the first layer.
 
-Neuron weights and biases are loaded from JSON as Q16 fixed-point values so decimal coefficients are preserved. The demo contexts also use `output_shift` to keep hidden-layer activations and the final sigmoid input inside a usable numeric range.
+Legacy neuron weights and biases remain supported as Q16 values. Newly compiled software packages use their exported one-byte power-of-two codes, integer bias/scale metadata, nearest-even requantization, saturation, ReLU, and threshold/argmax decision unchanged.
 
 For binary classification, treat the sigmoid output as a score unless you explicitly collapse it to a class bit. In this codebase, a neuron context with `activation: "sigmoid"` returns a 16-bit score in the range `0..65535`. If you need a hard `0/1` decision in the dataplane, model the final neuron as `activation: "none"` and run the standalone `sigmoid` operator with output width `1`, which yields `0` for values below `0.5` and `1` for values at or above `0.5`.
 

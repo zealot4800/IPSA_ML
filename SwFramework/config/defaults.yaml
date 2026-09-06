@@ -1,0 +1,68 @@
+mode: run
+datasets: [cicids, darknet, qos]
+target_profile: config/target.yaml
+
+paths:
+  dataset_root: dataset
+  output_root: outputs
+  primitive_catalogue: config/software_primitives.json
+
+split:
+  train: 0.70
+  validation: 0.15
+  test: 0.15
+  group_column: null
+  temporal_column: null
+
+preprocess:
+  normalization: standard
+  imputation: mean
+
+training:
+  architectures:
+    - {id: mlp-16x8, hidden_widths: [16, 8]}
+    - {id: mlp-32x16, hidden_widths: [32, 16]}
+    - {id: mlp-64x32, hidden_widths: [64, 32]}
+  activation: relu
+  dropout: 0
+  batch_size: 256
+  learning_rate: 0.001
+  max_epochs: 50
+  early_stopping_patience: 7
+  random_seed: 42
+
+pruning:
+  score_lambda: 0.5
+  candidate_ratios: [0.10, 0.20, 0.30]
+  learning_rate: 0.0001
+  max_epochs: 15
+  early_stopping_patience: 5
+
+qat:
+  learning_rate: 0.0001
+  max_epochs: 20
+  early_stopping_patience: 5
+
+numerical:
+  id: pow2-int16-acc40
+  weight_min_exponent: -8
+  weight_max_exponent: 2
+  weight_zero_threshold: 0.001953125
+  weight_storage_bytes: 1
+  input_bits: 16
+  hidden_activation_bits: 16
+  initial_accumulator_bits: 40
+  bias_bits: 40
+  rounding: nearest_even
+  saturation: true
+
+selection:
+  accuracy_tolerance_pp: 0.5
+  executor_agreement_tolerance: 0
+
+output:
+  run_id: null
+
+runtime:
+  verbosity: 0
+  parquet_batch_rows: 65536

@@ -14,6 +14,7 @@
 #include <google/protobuf/text_format.h>
 
 #include <iostream>
+#include <limits>
 #include <unordered_map>
 
 namespace api {
@@ -384,6 +385,17 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
             ctx.inputs_are_signed = ctx_msg.inputsaresigned();
             ctx.weights_are_signed = ctx_msg.weightsaresigned();
             ctx.activation = get_activation(ctx_msg.activation());
+            ctx.power_of_two_weights = ctx_msg.poweroftwoweights();
+            ctx.input_scale_exponents.reserve(ctx_msg.inputscaleexponents_size());
+            for (const auto exponent : ctx_msg.inputscaleexponents()) {
+                ctx.input_scale_exponents.push_back(exponent);
+            }
+            ctx.accumulator_scale_exponent = ctx_msg.accumulatorscaleexponent();
+            ctx.accumulator_bitwidth = ctx_msg.accumulatorbitwidth();
+            ctx.output_scale_exponent = ctx_msg.outputscaleexponent();
+            ctx.nearest_even_rounding = ctx_msg.nearestevenrounding();
+            ctx.saturating_arithmetic = ctx_msg.saturatingarithmetic();
+            ctx.classification = static_cast<ClassificationFunction>(ctx_msg.classification());
 
             ctx.weights.reserve(ctx_msg.weights_size());
             for (const auto &weight : ctx_msg.weights()) {
@@ -392,7 +404,7 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
 
             ctx.biases.reserve(ctx_msg.biases_size());
             for (const auto &bias : ctx_msg.biases()) {
-                ctx.biases.push_back(static_cast<int32_t>(bias));
+                ctx.biases.push_back(static_cast<int64_t>(bias));
             }
 
             bool ok = NeuronPrimitiveManager::instance().upsert_context(ctx);
@@ -406,6 +418,61 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
             (void)context;
             (void)request;
             NeuronPrimitiveManager::instance().clear();
+            response->set_res(rp4::Res::OK);
+            return grpc::Status::OK;
+        }
+
+        grpc::Status runQuantizedModel(grpc::ServerContext *context,
+                                       const rp4::RunQuantizedModelReq *request,
+                                       rp4::RunQuantizedModelResp *response) override {
+            (void)context;
+            if (ppl == nullptr) {
+                response->set_res(rp4::Res::FAIL);
+                response->set_error("dataplane pipeline is unavailable");
+                return grpc::Status::OK;
+            }
+            const auto *first = NeuronPrimitiveManager::instance().get_context(0);
+            if (first == nullptr || request->features_size() != static_cast<int>(first->num_inputs)) {
+                response->set_res(rp4::Res::FAIL);
+                response->set_error("quantized feature count does not match model input");
+                return grpc::Status::OK;
+            }
+            HeaderInfo *input_header = nullptr;
+            HeaderInfo *prediction_header = nullptr;
+            auto *phv = new PHV();
+            for (auto *meta : ppl->get_metadata_header()) {
+                phv->parsed_headers[meta->hdr_id]->hdr_id = meta->hdr_id;
+                phv->parsed_headers[meta->hdr_id]->hdr_len = meta->hdr_len * 8;
+                phv->parsed_headers[meta->hdr_id]->hdr_offset = FRONT_HEADER_LEN * 8 + meta->hdr_offset * 8;
+                if (meta->hdr_id == 30) input_header = meta;
+                if (meta->hdr_id == 28) prediction_header = meta;
+            }
+            if (input_header == nullptr || prediction_header == nullptr ||
+                input_header->hdr_len != first->num_inputs * 2 || prediction_header->hdr_len < 2) {
+                delete phv;
+                response->set_res(rp4::Res::FAIL);
+                response->set_error("compiled model metadata headers are unavailable");
+                return grpc::Status::OK;
+            }
+            const size_t input_at = FRONT_HEADER_LEN + input_header->hdr_offset;
+            for (int index = 0; index < request->features_size(); ++index) {
+                const int32_t value = request->features(index);
+                if (value < std::numeric_limits<int16_t>::min() || value > std::numeric_limits<int16_t>::max()) {
+                    delete phv;
+                    response->set_res(rp4::Res::FAIL);
+                    response->set_error("quantized feature exceeds signed 16-bit range");
+                    return grpc::Status::OK;
+                }
+                const uint16_t encoded = static_cast<uint16_t>(static_cast<int16_t>(value));
+                phv->packet[input_at + index * 2] = static_cast<uint8_t>(encoded >> 8);
+                phv->packet[input_at + index * 2 + 1] = static_cast<uint8_t>(encoded);
+            }
+            phv->next_proc_id = 0;
+            ppl->execute(phv);
+            const size_t output_at = FRONT_HEADER_LEN + prediction_header->hdr_offset;
+            const uint32_t prediction = (uint32_t(phv->packet[output_at]) << 8) | phv->packet[output_at + 1];
+            delete phv;
+            response->set_prediction(prediction);
             response->set_res(rp4::Res::OK);
             return grpc::Status::OK;
         }

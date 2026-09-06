@@ -1,0 +1,18 @@
+target:
+  tile_input_capacity: 8
+  tile_output_capacity: 6
+  max_computational_tiles: 64
+  max_parameter_bytes: 65536
+  max_intermediate_bytes: 8192
+  arithmetic_reuse_factor: 1
+  clock_mhz: 200
+  max_latency_cycles: 100
+  required_initiation_interval_cycles: 1
+  timing_model_resolved: true
+  operation_latency_cycles:
+    product: 1
+    partial_sum_reduction: 1
+    bias_add: 1
+    requantization: 1
+    relu: 1
+    output_register: 1

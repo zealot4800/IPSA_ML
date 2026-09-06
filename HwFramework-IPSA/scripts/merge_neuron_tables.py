@@ -10,8 +10,6 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_BASE = REPO_ROOT / "rP4-compiler" / "rp4c" / "basic.json"
 DEFAULT_OVERLAY_REL = [
     pathlib.Path("sw-src") / "tables" / "metadata_context.json",
-    pathlib.Path("sw-src") / "tables" / "sigmoid_table.json",
-    pathlib.Path("sw-src") / "tables" / "exp_table.json",
     pathlib.Path("sw-src") / "tables" / "processor.json",
 ]
 
@@ -53,19 +51,14 @@ def has_neuron_operator(node: Any) -> bool:
     return False
 
 
-def validate_neuron_overlay(config: Dict[str, Any]) -> tuple[int, int, int, int]:
+def validate_neuron_overlay(config: Dict[str, Any]) -> tuple[int, int, int]:
     metadata = config.get("metadata")
     contexts = config.get("neuron_primitive_contexts")
-    sigmoid_table = config.get("sigmoid_table")
-    sigmoid_entries = sigmoid_table.get("entries") if isinstance(sigmoid_table, dict) else None
 
     if not isinstance(metadata, list) or not metadata:
         raise SystemExit("Validation failed: merged config is missing metadata headers.")
     if not isinstance(contexts, list) or not contexts:
         raise SystemExit("Validation failed: merged config is missing neuron_primitive_contexts.")
-    if not isinstance(sigmoid_entries, list) or not sigmoid_entries:
-        raise SystemExit("Validation failed: merged config is missing sigmoid_table entries.")
-
     neuron_processor_count = 0
     for idx in range(16):
         proc = config.get(f"processor_{idx}")
@@ -75,7 +68,7 @@ def validate_neuron_overlay(config: Dict[str, Any]) -> tuple[int, int, int, int]
     if neuron_processor_count == 0:
         raise SystemExit("Validation failed: merged config has no processor using neuron operators.")
 
-    return len(metadata), len(contexts), len(sigmoid_entries), neuron_processor_count
+    return len(metadata), len(contexts), neuron_processor_count
 
 
 def load_json(path: pathlib.Path) -> Dict[str, Any]:
@@ -126,7 +119,7 @@ def main() -> None:
         config = deep_merge(config, load_json(overlay))
 
     ensure_gateway_defaults(config)
-    metadata_count, context_count, sigmoid_count, neuron_processor_count = validate_neuron_overlay(config)
+    metadata_count, context_count, neuron_processor_count = validate_neuron_overlay(config)
 
     output_path = args.output if args.output.is_absolute() else REPO_ROOT / args.output
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -141,7 +134,6 @@ def main() -> None:
         "Validated overlay: "
         f"metadata_headers={metadata_count}, "
         f"neuron_contexts={context_count}, "
-        f"sigmoid_entries={sigmoid_count}, "
         f"neuron_processors={neuron_processor_count}"
     )
 
