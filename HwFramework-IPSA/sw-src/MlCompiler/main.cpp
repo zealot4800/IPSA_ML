@@ -14,6 +14,8 @@
 #include <stdexcept>
 #include <string>
 #include <sys/stat.h>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 using json = nlohmann::json;
@@ -26,6 +28,7 @@ struct Target {
     std::set<int> forwarding_processors;
     int max_inputs;
     int max_neurons;
+    int max_values;
     size_t max_parameter_bytes;
     size_t forwarding_parameter_bytes;
     int metadata_bytes;
@@ -54,12 +57,15 @@ struct Layer {
     int32_t accumulator_scale;
     uint32_t accumulator_bits;
     int32_t output_scale;
+    bool partials_fit_scratch;
 };
 
 struct Placement {
     int processor;
     int context;
     int layer;
+    int input_begin;
+    int input_count;
     int output_begin;
     int output_count;
     int input_header;
@@ -215,8 +221,14 @@ Target load_target(const std::string& path) {
     t.model_processors = j.at("model_processor_ids").get<std::vector<int>>();
     const auto reserved = j.at("forwarding_reserved_processor_ids").get<std::vector<int>>();
     t.forwarding_processors.insert(reserved.begin(), reserved.end());
+    if (j.contains("placement_policy"))
+        throw std::runtime_error("remove placement_policy; the compiler now uses joint NPB tiling");
     t.max_inputs = j.at("max_inputs_per_neuron_block").get<int>();
     t.max_neurons = j.at("max_neurons_per_neuron_block").get<int>();
+    t.max_values = j.value("max_values_per_layer", 256);
+    if (t.max_inputs <= 0 || t.max_inputs > 256 || t.max_neurons <= 0 || t.max_neurons > 32 ||
+        t.max_values <= 0 || t.max_values > 256)
+        throw std::runtime_error("target exceeds supported NPB or layer dimensions");
     t.max_parameter_bytes = j.at("max_parameter_bytes").get<size_t>();
     t.forwarding_parameter_bytes = j.at("forwarding_reserved_parameter_bytes").get<size_t>();
     t.metadata_bytes = j.at("metadata_bytes").get<int>();
@@ -228,6 +240,9 @@ Target load_target(const std::string& path) {
     t.prediction_header_id = j.at("prediction_header_id").get<int>();
     if (t.processor_count != 16 || t.input_bitwidth != 16 || t.max_accumulator_bitwidth > 63)
         throw std::runtime_error("target exceeds compiled behavioral dataplane limits");
+    if (t.metadata_bytes <= 0 || t.metadata_bytes > 512 || t.forwarding_metadata_bytes < 0 ||
+        t.forwarding_metadata_bytes > t.metadata_bytes)
+        throw std::runtime_error("invalid behavioral metadata capacity");
     if (t.input_header_id != 30 || t.prediction_header_id != 28)
         throw std::runtime_error("behavioral run RPC requires input_header_id 30 and prediction_header_id 28");
     std::set<int> seen;
@@ -295,7 +310,9 @@ std::vector<Layer> load_layers(const json& root, const std::map<std::string, Npy
         const int layer_outputs = dense.at("output_shape").at(1).get<int>();
         require(layer_inputs == previous_outputs && activation.at("input_shape").at(1).get<int>() == layer_outputs,
                 "graph dimensions or dependencies are inconsistent");
-        require(layer_inputs <= target.max_inputs, "layer " + std::to_string(layers.size()) + " requires unsupported input splitting");
+        require(layer_inputs > 0 && layer_inputs <= target.max_values &&
+                layer_outputs > 0 && layer_outputs <= target.max_values,
+                "layer exceeds supported feature or neuron vector dimensions");
         const auto& wr = dense.at("parameters").at("weights");
         const auto& br = dense.at("parameters").at("bias");
         require(wr.at("archive") == "params.npz" && wr.at("dtype") == "uint8" &&
@@ -334,6 +351,7 @@ std::vector<Layer> load_layers(const json& root, const std::map<std::string, Npy
                 br.at("scale_exponent").get<int32_t>() == layer.accumulator_scale, "unsupported bias encoding");
         require(semantics.at("required_accumulator_bits").get<uint32_t>() <= layer.accumulator_bits,
                 "declared accumulator width is below the exported bound");
+        std::vector<unsigned __int128> absolute_bound(layer.outputs);
         for (int input = 0; input < layer.inputs; ++input) {
             for (int output = 0; output < layer.outputs; ++output) {
                 const uint8_t code = layer.weights[input * layer.outputs + output];
@@ -341,8 +359,12 @@ std::vector<Layer> load_layers(const json& root, const std::map<std::string, Npy
                 const int exponent = code <= 11 ? code - 9 : code - 20;
                 const int64_t shift = int64_t(layer.input_scales[input]) + exponent - layer.accumulator_scale;
                 require(shift >= 0 && shift <= 62, "exported product alignment requires an unsafe shift");
+                absolute_bound[output] += static_cast<unsigned __int128>(32768) << shift;
             }
         }
+        layer.partials_fit_scratch = std::all_of(absolute_bound.begin(), absolute_bound.end(), [](auto bound) {
+            return bound <= uint64_t(std::numeric_limits<int64_t>::max());
+        });
         layers.push_back(std::move(layer));
         previous_outputs = layer_outputs;
         previous_id = activation_id;
@@ -359,27 +381,146 @@ std::vector<Layer> load_layers(const json& root, const std::map<std::string, Npy
     return layers;
 }
 
-std::vector<Placement> place(const std::vector<Layer>& layers, const Target& target) {
+struct LayerTiling {
+    int feature_groups;
+    int neuron_groups;
+    int max_features;
+    int max_neurons;
+    int scratch_bytes;
+    uint64_t squared_work;
+};
+
+struct TilingPlan {
+    std::vector<LayerTiling> layers;
+    int stages = 0;
+    int max_features = 0;
+    int max_neurons = 0;
+    int scratch_bytes = 0;
+    int peak_work = 0;
+    uint64_t squared_work = 0;
+
+    auto score() const {
+        return std::make_tuple(-stages, peak_work, max_features * max_neurons, scratch_bytes, squared_work);
+    }
+
+    size_t parameter_bytes() const {
+        return size_t(stages) * max_neurons * (max_features + sizeof(int64_t));
+    }
+};
+
+int group_width(int width, int groups, int group) {
+    return width / groups + (group < width % groups ? 1 : 0);
+}
+
+int tile_work(int inputs, int outputs, bool continued, bool complete, bool classify) {
+    // Count weight terms, partial-sum reads, neuron finalization and class comparisons.
+    return outputs * (inputs + int(continued) + int(complete) + int(complete && classify));
+}
+
+std::vector<LayerTiling> tile_choices(const Layer& layer, bool final, const Target& target, int scratch_budget) {
+    const int stages = static_cast<int>(target.model_processors.size());
+    std::vector<LayerTiling> choices;
+    for (int features = 1; features <= std::min(stages, layer.inputs); ++features) {
+        if (features > 1 && !layer.partials_fit_scratch) break;
+        const int max_features = group_width(layer.inputs, features, 0);
+        if (max_features > target.max_inputs) continue;
+        for (int neurons = 1; neurons <= std::min(stages / features, layer.outputs); ++neurons) {
+            const int max_neurons = group_width(layer.outputs, neurons, 0);
+            const int scratch = (features > 1 ? max_neurons * int(sizeof(int64_t)) : 0)
+                              + (final && neurons > 1 ? 16 : 0);
+            if (max_neurons > target.max_neurons || scratch > scratch_budget) continue;
+            LayerTiling choice{features, neurons, max_features, max_neurons, scratch, 0};
+            for (int group = 0; group < neurons; ++group) {
+                const int outputs = group_width(layer.outputs, neurons, group);
+                for (int slice = 0; slice < features; ++slice) {
+                    const int inputs = group_width(layer.inputs, features, slice);
+                    const int work = tile_work(inputs, outputs, slice != 0, slice + 1 == features, final);
+                    choice.squared_work += uint64_t(work) * work;
+                }
+            }
+            choices.push_back(choice);
+        }
+    }
+    return choices;
+}
+
+void search_tilings(const std::vector<std::vector<LayerTiling>>& choices, int available, size_t parameter_budget,
+                    const TilingPlan& current, TilingPlan& best) {
+    const size_t index = current.layers.size();
+    if (index == choices.size()) {
+        auto candidate = current;
+        for (size_t i = 0; i < choices.size(); ++i) {
+            const bool continued = candidate.layers[i].feature_groups > 1;
+            const bool final = i + 1 == choices.size();
+            // The last feature slice sees all applicable overhead.
+            const int work = tile_work(candidate.max_features, candidate.max_neurons, continued, true, final);
+            candidate.peak_work = std::max(candidate.peak_work, work);
+        }
+        if (best.layers.empty() || candidate.score() < best.score()) best = std::move(candidate);
+        return;
+    }
+    for (const auto& choice : choices[index]) {
+        // Each remaining layer needs at least one block.
+        const int stages = current.stages + choice.feature_groups * choice.neuron_groups;
+        if (stages + static_cast<int>(choices.size() - index - 1) > available) continue;
+        auto next = current;
+        next.layers.push_back(choice);
+        next.stages = stages;
+        next.max_features = std::max(next.max_features, choice.max_features);
+        next.max_neurons = std::max(next.max_neurons, choice.max_neurons);
+        next.scratch_bytes = std::max(next.scratch_bytes, choice.scratch_bytes);
+        next.squared_work += choice.squared_work;
+        if (next.parameter_bytes() <= parameter_budget)
+            search_tilings(choices, available, parameter_budget, next, best);
+    }
+}
+
+int packet_metadata_bytes(const std::vector<Layer>& layers, const Target& target) {
+    int bytes = target.forwarding_metadata_bytes + 2 * layers.front().inputs + 2;
+    for (size_t i = 0; i + 1 < layers.size(); ++i) bytes += 2 * layers[i].outputs;
+    return bytes;
+}
+
+TilingPlan plan_tiles(const std::vector<Layer>& layers, const Target& target) {
+    const int scratch_budget = target.metadata_bytes - packet_metadata_bytes(layers, target);
+    require(scratch_budget >= 0, "model intermediate storage exceeds metadata capacity");
+    std::vector<std::vector<LayerTiling>> choices;
+    for (size_t i = 0; i < layers.size(); ++i)
+        choices.push_back(tile_choices(layers[i], i + 1 == layers.size(), target, scratch_budget));
+
+    // Enumerating the joint plans is bounded by the 16 processor slots in the target.
+    require(target.forwarding_parameter_bytes <= target.max_parameter_bytes,
+            "forwarding reservation exceeds parameter capacity");
+    TilingPlan best;
+    search_tilings(choices, static_cast<int>(target.model_processors.size()),
+                   target.max_parameter_bytes - target.forwarding_parameter_bytes, {}, best);
+    require(!best.layers.empty(), "no fixed NPB tiling fits the processor, parameter and scratch capacities");
+    return best;
+}
+
+std::vector<Placement> place(const std::vector<Layer>& layers, const Target& target, const TilingPlan& plan) {
     std::vector<Placement> result;
-    int processor_cursor = 0;
-    int context = 0;
     int hidden_offset = 0;
     for (size_t index = 0; index < layers.size(); ++index) {
         const auto& layer = layers[index];
+        const auto& tile = plan.layers[index];
         const bool final = index + 1 == layers.size();
-        const int chunks = final ? 1 : (layer.outputs + target.max_neurons - 1) / target.max_neurons;
-        if (final && layer.outputs > target.max_neurons)
-            throw std::runtime_error("final logits exceed one neuron block; cross-block argmax is unsupported");
-        for (int chunk = 0; chunk < chunks; ++chunk) {
-            if (processor_cursor >= static_cast<int>(target.model_processors.size()))
-                throw std::runtime_error("model requires more unreserved processor stages than target provides");
-            const int begin = chunk * target.max_neurons;
-            const int count = std::min(target.max_neurons, layer.outputs - begin);
-            result.push_back({target.model_processors[processor_cursor++], context++, int(index), begin, count,
-                              index == 0 ? target.input_header_id : target.hidden_header_id,
-                              index == 0 ? 0 : hidden_offset - layers[index - 1].outputs * 16,
-                              final ? target.prediction_header_id : target.hidden_header_id,
-                              final ? 0 : hidden_offset + begin * 16, final});
+        const int input_offset = index == 0 ? 0 : hidden_offset - layers[index - 1].outputs * 16;
+        int output_begin = 0;
+        for (int group = 0; group < tile.neuron_groups; ++group) {
+            const int outputs = group_width(layer.outputs, tile.neuron_groups, group);
+            int input_begin = 0;
+            // Finish all feature slices for this output group before reusing its scratch.
+            for (int slice = 0; slice < tile.feature_groups; ++slice) {
+                const int inputs = group_width(layer.inputs, tile.feature_groups, slice);
+                const int context = static_cast<int>(result.size());
+                result.push_back({target.model_processors[context], context, int(index), input_begin, inputs,
+                                  output_begin, outputs, index == 0 ? target.input_header_id : target.hidden_header_id,
+                                  input_offset + input_begin * 16, final ? target.prediction_header_id : target.hidden_header_id,
+                                  final ? 0 : hidden_offset + output_begin * 16, final});
+                input_begin += inputs;
+            }
+            output_begin += outputs;
         }
         if (!final) hidden_offset += layer.outputs * 16;
     }
@@ -398,33 +539,50 @@ json default_gateway(int next) {
 }
 
 json build_outputs(const json& graph, const std::vector<Layer>& layers, const std::vector<Placement>& placements,
-                   const Target& target, const std::vector<std::string>& features,
+                   const Target& target, const TilingPlan& plan, const std::vector<std::string>& features,
                    const std::string& task_type, const json& class_mapping, json& processors) {
     json contexts = json::array();
-    size_t parameter_bytes = 0;
+    json stage_work = json::array();
+    uint64_t total_weight_terms = 0;
+    uint64_t peak_weight_terms = 0;
+    const int slots_per_stage = plan.max_features * plan.max_neurons;
     int hidden_bits = 0;
     for (size_t i = 0; i + 1 < layers.size(); ++i) hidden_bits += layers[i].outputs * 16;
     const int input_bytes = (layers.front().inputs * 16 + 7) / 8;
     const int hidden_bytes = (hidden_bits + 7) / 8;
     const int prediction_bytes = 2;
-    const int total_metadata = target.forwarding_metadata_bytes + input_bytes + hidden_bytes + prediction_bytes;
-    require(total_metadata <= target.metadata_bytes, "model intermediate storage exceeds metadata capacity");
+    const int metadata_bytes = packet_metadata_bytes(layers, target);
     for (size_t pi = 0; pi < placements.size(); ++pi) {
         const auto& p = placements[pi];
         const auto& layer = layers[p.layer];
-        json weights = json::array();
-        for (int output = p.output_begin; output < p.output_begin + p.output_count; ++output)
-            for (int input = 0; input < layer.inputs; ++input)
-                weights.push_back(layer.weights[input * layer.outputs + output]);
-        json biases = json::array();
-        for (int output = p.output_begin; output < p.output_begin + p.output_count; ++output)
-            biases.push_back(layer.biases[output]);
-        parameter_bytes += size_t(layer.inputs) * p.output_count + size_t(p.output_count) * 8;
-        contexts.push_back({{"id", p.context}, {"num_inputs", layer.inputs}, {"num_neurons", p.output_count},
-            {"layer_index", p.layer}, {"layer_output_neurons", layer.outputs}, {"output_begin", p.output_begin},
+        const bool complete = p.input_begin + p.input_count == layer.inputs;
+        const uint64_t weight_terms = uint64_t(p.input_count) * p.output_count;
+        total_weight_terms += weight_terms;
+        peak_weight_terms = std::max(peak_weight_terms, weight_terms);
+        stage_work.push_back({{"processor_id", p.processor}, {"layer_index", p.layer},
+                              {"input_begin", p.input_begin}, {"input_count", p.input_count},
+                              {"output_begin", p.output_begin}, {"output_count", p.output_count},
+                              {"weight_terms", weight_terms}, {"weight_slots", slots_per_stage},
+                              {"estimated_work", tile_work(plan.max_features, plan.max_neurons, p.input_begin != 0,
+                                                           complete, p.classify)}});
+        std::vector<uint8_t> weights(slots_per_stage, 0);
+        for (int neuron = 0; neuron < p.output_count; ++neuron)
+            for (int feature = 0; feature < p.input_count; ++feature)
+                weights[neuron * plan.max_features + feature] =
+                    layer.weights[size_t(p.input_begin + feature) * layer.outputs + p.output_begin + neuron];
+        std::vector<int64_t> biases(plan.max_neurons, 0);
+        if (complete) {
+            std::copy_n(layer.biases.begin() + p.output_begin, p.output_count, biases.begin());
+        }
+        std::vector<int32_t> scales(plan.max_features, 0);
+        std::copy_n(layer.input_scales.begin() + p.input_begin, p.input_count, scales.begin());
+        contexts.push_back({{"id", p.context}, {"num_inputs", plan.max_features}, {"num_neurons", plan.max_neurons},
+            {"valid_input_count", p.input_count}, {"valid_neuron_count", p.output_count},
+            {"layer_index", p.layer}, {"layer_input_count", layer.inputs}, {"input_begin", p.input_begin},
+            {"layer_output_neurons", layer.outputs}, {"output_begin", p.output_begin},
             {"input_bitwidth", 16}, {"output_bitwidth", 16}, {"inputs_signed", true}, {"weights_signed", true},
             {"weight_encoding", "pow2_code_v1"}, {"weights", weights}, {"biases", biases},
-            {"input_scale_exponents", layer.input_scales}, {"accumulator_scale_exponent", layer.accumulator_scale},
+            {"input_scale_exponents", scales}, {"accumulator_scale_exponent", layer.accumulator_scale},
             {"accumulator_bitwidth", layer.accumulator_bits}, {"output_scale_exponent", layer.output_scale},
             {"rounding", "nearest_even"}, {"overflow", "saturate"},
             {"activation", p.classify ? "none" : layer.activation},
@@ -434,7 +592,7 @@ json build_outputs(const json& graph, const std::vector<Layer>& layers, const st
                                       {"field_length", output_bits}, {"type", "FIELD"}}},
                           {"rvalue", {{"type", "EXPR"}, {"value", {{"op", "npb"},
                               {"left", {{"type", "FIELD"}, {"value", {{"header_id", p.input_header},
-                                  {"field_internal_offset", p.input_offset_bits}, {"field_length", layer.inputs * 16}, {"type", "FIELD"}}}}},
+                                  {"field_internal_offset", p.input_offset_bits}, {"field_length", p.input_count * 16}, {"type", "FIELD"}}}}},
                               {"right", {{"type", "CONST"}, {"value", p.context}}}}}}}};
         const int next = pi + 1 < placements.size() ? placements[pi + 1].processor : -1;
         processors["processor_" + std::to_string(p.processor)] = {{"id", p.processor},
@@ -442,8 +600,6 @@ json build_outputs(const json& graph, const std::vector<Layer>& layers, const st
             {"matcher", default_matcher(next)}, {"executor", json::array({{{"id", 0}, {"parameter_num", 0},
                 {"primitives", json::array({primitive})}}})}, {"metadata", json::array()}, {"next_proc", next}};
     }
-    require(parameter_bytes + target.forwarding_parameter_bytes <= target.max_parameter_bytes,
-            "model parameters plus forwarding reservation exceed behavioral storage capacity");
     json metadata = json::array({{{"id", 31}, {"length", target.forwarding_metadata_bytes}, {"offset", 0}},
                                  {{"id", target.input_header_id}, {"length", input_bytes}, {"offset", target.forwarding_metadata_bytes}},
                                  {{"id", target.hidden_header_id}, {"length", hidden_bytes}, {"offset", target.forwarding_metadata_bytes + input_bytes}},
@@ -454,9 +610,16 @@ json build_outputs(const json& graph, const std::vector<Layer>& layers, const st
                 {"signed", true}, {"feature_order", features}, {"scale_exponents", graph.at("graph").at("inputs").at(0).at("scale_exponents")}}},
                 {"prediction", {{"header_id", target.prediction_header_id}, {"bitwidth", 16},
                     {"task_type", task_type}, {"class_mapping", class_mapping}}}}},
-            {"placement", {{"active_processor_count", placements.size()}, {"parameter_bytes", parameter_bytes},
+            {"placement", {{"active_processor_count", placements.size()},
+                {"policy", "fixed_npb"}, {"blocks_per_active_stage", 1},
+                {"npb_input_capacity", plan.max_features}, {"npb_neuron_capacity", plan.max_neurons},
+                {"peak_estimated_work", plan.peak_work},
+                {"weight_slots_per_stage", slots_per_stage}, {"total_weight_slots", placements.size() * slots_per_stage},
+                {"total_weight_terms", total_weight_terms}, {"peak_weight_terms_per_stage", peak_weight_terms},
+                {"stage_work", stage_work}, {"parameter_bytes", plan.parameter_bytes()},
                 {"forwarding_reserved_parameter_bytes", target.forwarding_parameter_bytes},
-                {"metadata_bytes", total_metadata}, {"timing_feasibility", "unknown"}}}};
+                {"packet_metadata_bytes", metadata_bytes}, {"scratch_bytes", plan.scratch_bytes},
+                {"metadata_bytes", metadata_bytes + plan.scratch_bytes}, {"timing_feasibility", "unknown"}}}};
 }
 
 void write_json(const std::string& path, const json& value) {
@@ -485,9 +648,10 @@ int main(int argc, char** argv) {
         std::string task_type;
         json class_mapping;
         const auto layers = load_layers(graph, arrays, features, task_type, class_mapping, target);
-        const auto placements = place(layers, target);
+        const auto plan = plan_tiles(layers, target);
+        const auto placements = place(layers, target, plan);
         json processors = json::object();
-        const json metadata = build_outputs(graph, layers, placements, target, features, task_type, class_mapping, processors);
+        const json metadata = build_outputs(graph, layers, placements, target, plan, features, task_type, class_mapping, processors);
         write_json(join(output, "metadata_context.json"), metadata);
         write_json(join(output, "processor.json"), processors);
         std::cout << "compiled " << layers.size() << " layers into " << placements.size()

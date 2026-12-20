@@ -5,6 +5,7 @@
   "forwarding_reserved_processor_ids": [12, 13, 14, 15],
   "max_inputs_per_neuron_block": 256,
   "max_neurons_per_neuron_block": 32,
+  "max_values_per_layer": 256,
   "max_parameter_bytes": 1310720,
   "forwarding_reserved_parameter_bytes": 327680,
   "metadata_bytes": 512,

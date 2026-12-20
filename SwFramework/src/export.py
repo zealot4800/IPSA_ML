@@ -1,17 +1,26 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import shutil
 import tempfile
-from typing import Any
+from typing import Any, Iterator
 
 import numpy as np
 import yaml
 
 from config import TaskConfig, serialized_config
 from preprocess import PreprocessingState
-from primitives import load_catalogue
+
+
+def load_catalogue(path: Path) -> dict[str, Any]:
+    catalogue = json.loads(path.read_text(encoding="utf-8"))
+    for primitive in catalogue["primitives"]:
+        name = primitive.get("reference_implementation")
+        if name not in {"neuron_block", "relu", "identity", "sigmoid", "softmax"}:
+            raise ValueError(f"Unknown primitive reference implementation: {name!r}")
+    return catalogue
 
 
 def package_path(config: TaskConfig) -> Path:
@@ -38,17 +47,20 @@ def extract_qat_layers(model: Any) -> list[dict[str, Any]]:
     return layers
 
 
-def export_package(
+@contextmanager
+def staged_package(
     config: TaskConfig,
     state: PreprocessingState,
     layers: list[dict[str, Any]],
     resources: dict[str, Any],
     candidate_id: str,
-    destination: Path,
-) -> Path:
+) -> Iterator[Path]:
+    """Publish the package only after the caller verifies its staged contents."""
+    destination = package_path(config)
     if destination.exists():
         raise FileExistsError(f"Selected model package already exists: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
+    settings = serialized_config(config)
     catalogue = load_catalogue(config.paths.primitive_catalogue)
     versions = {item["identifier"]: item["version"] for item in catalogue["primitives"]}
     with tempfile.TemporaryDirectory(prefix=f".{config.dataset.id}-", dir=destination.parent) as temporary:
@@ -128,7 +140,7 @@ def export_package(
                 "negative": {"codes": [12, 22], "exponent_formula": "code - 20"},
                 "other_codes": "invalid",
             },
-            "numerical_configuration": serialized_config(config)["numerical"],
+            "numerical_configuration": settings["numerical"],
             "resource_estimate": resources,
             "provenance": {
                 "candidate_id": candidate_id, "dataset": config.dataset.name,
@@ -138,6 +150,6 @@ def export_package(
             },
         }
         (root / "graph.json").write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
-        (root / "config.yaml").write_text(yaml.safe_dump(serialized_config(config), sort_keys=False), encoding="utf-8")
+        (root / "config.yaml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+        yield root
         root.replace(destination)
-    return destination

@@ -44,10 +44,6 @@ class PreprocessingState:
         return len(self.feature_order)
 
     @property
-    def output_dim(self) -> int:
-        return len(self.target_mapping) if self.task_type == "multiclass_classification" else 1
-
-    @property
     def class_names(self) -> list[str]:
         return [name for name, _ in sorted(self.target_mapping.items(), key=lambda item: item[1])]
 
@@ -139,13 +135,13 @@ def fit_preprocessor(source: DatasetSource, batch_rows: int) -> PreprocessingSta
             (impute[name] - offsets[name]) / scales[name],
         ]
         maximum = max(abs(value) for value in transformed)
-        exponent = _power2_scale_exponent(maximum, 16)
+        exponent = power2_scale_exponent(maximum, 16)
         scale_exponents.append(exponent)
         # Numeric inference values can exceed calibration extrema and saturate at either int16 endpoint.
         integer_bounds.append(32768)
     for name in categorical:
         for _ in range(len(categories[name]) + 1):
-            exponent = _power2_scale_exponent(1.0, 16)
+            exponent = power2_scale_exponent(1.0, 16)
             scale_exponents.append(exponent)
             integer_bounds.append(min(32767, int(ceil(1.0 / (2.0 ** exponent)))))
 
@@ -168,7 +164,7 @@ def fit_preprocessor(source: DatasetSource, batch_rows: int) -> PreprocessingSta
     )
 
 
-def _power2_scale_exponent(maximum_absolute_value: float, bits: int) -> int:
+def power2_scale_exponent(maximum_absolute_value: float, bits: int) -> int:
     if maximum_absolute_value <= 0:
         return 0
     return int(ceil(log2(maximum_absolute_value / (2 ** (bits - 1) - 1))))

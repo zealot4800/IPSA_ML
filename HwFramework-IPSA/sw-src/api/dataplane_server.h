@@ -396,6 +396,12 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
             ctx.nearest_even_rounding = ctx_msg.nearestevenrounding();
             ctx.saturating_arithmetic = ctx_msg.saturatingarithmetic();
             ctx.classification = static_cast<ClassificationFunction>(ctx_msg.classification());
+            ctx.layer_inputs = ctx_msg.layerinputcount();
+            ctx.input_begin = ctx_msg.inputbegin();
+            ctx.layer_outputs = ctx_msg.layeroutputcount();
+            ctx.output_begin = ctx_msg.outputbegin();
+            ctx.valid_input_count = ctx_msg.validinputcount();
+            ctx.valid_neuron_count = ctx_msg.validneuroncount();
 
             ctx.weights.reserve(ctx_msg.weights_size());
             for (const auto &weight : ctx_msg.weights()) {
@@ -432,7 +438,8 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
                 return grpc::Status::OK;
             }
             const auto *first = NeuronPrimitiveManager::instance().get_context(0);
-            if (first == nullptr || request->features_size() != static_cast<int>(first->num_inputs)) {
+            const uint32_t feature_count = first == nullptr ? 0 : (first->tiled() ? first->layer_inputs : first->num_inputs);
+            if (!feature_count || request->features_size() != static_cast<int>(feature_count)) {
                 response->set_res(rp4::Res::FAIL);
                 response->set_error("quantized feature count does not match model input");
                 return grpc::Status::OK;
@@ -448,7 +455,7 @@ class CfgServiceImpl final : public rp4::CfgService::Service {
                 if (meta->hdr_id == 28) prediction_header = meta;
             }
             if (input_header == nullptr || prediction_header == nullptr ||
-                input_header->hdr_len != first->num_inputs * 2 || prediction_header->hdr_len < 2) {
+                input_header->hdr_len != feature_count * 2 || prediction_header->hdr_len < 2) {
                 delete phv;
                 response->set_res(rp4::Res::FAIL);
                 response->set_error("compiled model metadata headers are unavailable");

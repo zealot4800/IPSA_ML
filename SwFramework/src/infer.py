@@ -7,9 +7,15 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from cost import decode_power2_weights, execute_integer_layers, logits_as_float
+from cost import execute_integer_layers, logits_as_float, validate_weight_codes
+from export import load_catalogue
 from preprocess import PreprocessingState
-from primitives import load_catalogue
+
+
+def class_indices(integer_logits: np.ndarray, task_type: str) -> np.ndarray:
+    if task_type == "binary_classification":
+        return (integer_logits.reshape(-1) >= 0).astype(np.int64)
+    return integer_logits.argmax(axis=1)  # NumPy chooses the lowest index on ties.
 
 
 class Executor:
@@ -28,7 +34,7 @@ class Executor:
         layers = []
         with np.load(self.path / "params.npz") as parameters:
             nodes = sorted(self.graph["graph"]["nodes"], key=lambda item: item["order"])
-            if len(nodes) % 2:
+            if not nodes or len(nodes) % 2:
                 raise ValueError("Primitive graph must contain dense/activation node pairs")
             for index in range(0, len(nodes), 2):
                 dense, activation = nodes[index], nodes[index + 1]
@@ -36,14 +42,14 @@ class Executor:
                     raise ValueError("Primitive graph is not a supported integer MLP")
                 weight_ref, bias_ref = dense["parameters"]["weights"], dense["parameters"]["bias"]
                 codes = parameters[weight_ref["key"]]
-                decode_power2_weights(codes)
+                validate_weight_codes(codes)
                 biases = parameters[bias_ref["key"]].astype(np.int64)
                 expected = (int(dense["input_shape"][-1]), int(dense["output_shape"][-1]))
                 if codes.shape != expected or biases.shape != (expected[1],):
                     raise ValueError(f"Parameter dimensions do not match node {dense['id']!r}")
                 semantics = dense["integer_semantics"]
                 layers.append({
-                    "weight_codes": codes.astype(np.uint8), "bias_integers": biases,
+                    "weight_codes": codes, "bias_integers": biases,
                     "activation": activation["primitive"],
                     "accumulator_scale_exponent": semantics["accumulator_scale_exponent"],
                     "accumulator_bits": semantics["accumulator_bits"],
@@ -59,9 +65,7 @@ class Executor:
         return logits_as_float(integer_logits, exponent)
 
     def classes(self, integer_logits: np.ndarray) -> np.ndarray:
-        if self.preprocessing.task_type == "binary_classification":
-            return (integer_logits.reshape(-1) >= 0).astype(np.int64)
-        return integer_logits.argmax(axis=1)
+        return class_indices(integer_logits, self.preprocessing.task_type)
 
 
 def predict(package_path: str | Path, records: pd.DataFrame | list[dict[str, Any]], probabilities: bool = False):
@@ -71,8 +75,7 @@ def predict(package_path: str | Path, records: pd.DataFrame | list[dict[str, Any
     inputs, _ = executor.preprocessing.transform(frame, include_target=False)
     integer_logits, exponent = executor.execute(inputs)
     indices = executor.classes(integer_logits)
-    names = executor.preprocessing.class_names
-    labels = np.asarray([names[int(index)] for index in indices])
+    labels = np.asarray(executor.preprocessing.class_names)[indices]
     if not probabilities:
         return labels
     logits = integer_logits.astype(np.float64) * (2.0 ** exponent)

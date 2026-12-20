@@ -1,21 +1,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
+from math import ceil
 from pathlib import Path
-import tempfile
 from typing import Any
 
 import numpy as np
+import tensorflow as tf
 
 from config import Config, TaskConfig
+from cost import estimate_resources, execute_integer_layers, finalize_numerical_layers
 from data import DatasetSource, open_dataset
-from export import export_package, extract_qat_layers, package_path
-from infer import Executor
-from model import build_mlp, require_tensorflow
+from export import extract_qat_layers, package_path, staged_package
+from infer import Executor, class_indices
+from model import build_mlp, fit
 from preprocess import PreprocessingState, fit_preprocessor, iter_transformed
 from prune import activation_variances, kept_neurons, neuron_scores, reconstruct_pruned_model
-from cost import estimate_resources, execute_integer_layers, finalize_numerical_layers
-from train import fit
+from qat import calibrate_hidden_scale_exponents, initialize_qat_model
 
 
 @dataclass
@@ -26,66 +28,52 @@ class Candidate:
     validation_accuracy: float = 0.0
 
 
-def _batch_factory(source: DatasetSource, state: PreprocessingState, split: str, batch_rows: int):
-    return lambda: iter_transformed(source, state, split, batch_rows)
-
-
 def _tf_dataset(source: DatasetSource, state: PreprocessingState, split: str, config: TaskConfig):
-    tf = require_tensorflow()
     y_shape = (None,) if state.task_type == "multiclass_classification" else (None, 1)
     y_dtype = tf.int64 if state.task_type == "multiclass_classification" else tf.float32
     signature = (tf.TensorSpec((None, state.input_dim), tf.float32), tf.TensorSpec(y_shape, y_dtype))
     dataset = tf.data.Dataset.from_generator(
-        _batch_factory(source, state, split, config.runtime.parquet_batch_rows), output_signature=signature
+        partial(iter_transformed, source, state, split, config.runtime.parquet_batch_rows), output_signature=signature
     )
-    return dataset.unbatch().batch(config.training.batch_size).prefetch(1)
+    batch_size = config.training.batch_size
+    batch_count = ceil(source.row_counts[split] / batch_size)
+    dataset = dataset.unbatch().batch(batch_size)
+    return dataset.apply(tf.data.experimental.assert_cardinality(batch_count)).prefetch(1)
 
 
 def _build_candidates(config: TaskConfig, source: DatasetSource, state: PreprocessingState) -> list[Candidate]:
-    from qat import calibrate_hidden_scale_exponents, initialize_qat_model
-
     candidates: list[Candidate] = []
     train_data = _tf_dataset(source, state, "train", config)
     validation_data = _tf_dataset(source, state, "validation", config)
-    train_batches = _batch_factory(source, state, "train", config.runtime.parquet_batch_rows)
+    train_batches = partial(iter_transformed, source, state, "train", config.runtime.parquet_batch_rows)
+    verbosity = config.runtime.verbosity
     for architecture in config.training.architectures:
         baseline = build_mlp(
-            state.input_dim, state.task_type, len(state.target_mapping), config.training, architecture
+            state.input_dim, state.task_type, len(state.target_mapping), config.training, architecture.hidden_widths
         )
-        fit(
-            baseline, train_data, validation_data, config.training.max_epochs,
-            config.training.early_stopping_patience, config.runtime.verbosity,
-        )
+        fit(baseline, train_data, validation_data, config.training, verbosity)
         variances = activation_variances(baseline, train_batches)
         scores = neuron_scores(baseline, variances, config.pruning.score_lambda)
         completed_widths: set[tuple[int, ...]] = set()
         for ratio in sorted(config.pruning.candidate_ratios):
-            pruned, pruned_architecture = reconstruct_pruned_model(
-                baseline, kept_neurons(scores, ratio), config.training, config.pruning,
-                architecture, state.task_type
-            )
-            if pruned_architecture.hidden_widths in completed_widths:
+            kept = kept_neurons(scores, ratio)
+            widths = tuple(map(len, kept))
+            if widths in completed_widths:
                 continue
-            completed_widths.add(pruned_architecture.hidden_widths)
-            fit(
-                pruned, train_data, validation_data, config.pruning.max_epochs,
-                config.pruning.early_stopping_patience, config.runtime.verbosity,
-            )
+            completed_widths.add(widths)
+            pruned = reconstruct_pruned_model(baseline, kept, config.training, config.pruning, state.task_type)
+            fit(pruned, train_data, validation_data, config.pruning, verbosity)
             hidden_scales = calibrate_hidden_scale_exponents(
                 pruned, train_batches, config.numerical.hidden_activation_bits
             )
             qat = initialize_qat_model(
-                pruned, pruned_architecture, hidden_scales,
+                pruned, hidden_scales,
                 tuple(state.input_scale_exponents), tuple(state.input_integer_bounds),
                 config.numerical, config.qat,
             )
-            fit(
-                qat, train_data, validation_data, config.qat.max_epochs,
-                config.qat.early_stopping_patience, config.runtime.verbosity,
-            )
-            raw_layers = extract_qat_layers(qat)
+            fit(qat, train_data, validation_data, config.qat, verbosity)
             layers = finalize_numerical_layers(
-                raw_layers, state.input_scale_exponents, state.input_integer_bounds, config.numerical
+                extract_qat_layers(qat), state.input_scale_exponents, state.input_integer_bounds, config.numerical
             )
             resources = estimate_resources(layers, state.input_dim, config.numerical, config.target)
             ratio_id = f"{ratio:.2f}".replace(".", "p")
@@ -95,39 +83,28 @@ def _build_candidates(config: TaskConfig, source: DatasetSource, state: Preproce
     return candidates
 
 
-def _predictions(integer_logits: np.ndarray, task_type: str) -> np.ndarray:
-    if task_type == "binary_classification":
-        return (integer_logits.reshape(-1) >= 0).astype(np.int64)
-    return integer_logits.argmax(axis=1)  # NumPy chooses the lowest index on ties.
-
-
-def _evaluate_validation(candidates: list[Candidate], config: TaskConfig, source: DatasetSource, state: PreprocessingState) -> None:
-    feasible_indices = [index for index, candidate in enumerate(candidates) if candidate.resources["feasible"]]
-    if not feasible_indices:
-        return
+def _evaluate_validation(
+    candidates: list[Candidate], config: TaskConfig, source: DatasetSource, state: PreprocessingState,
+) -> None:
     correct = np.zeros(len(candidates), dtype=np.int64)
     total = 0
     for inputs, targets in iter_transformed(source, state, "validation", config.runtime.parquet_batch_rows):
-        truth = targets.astype(np.int64).reshape(-1)
+        truth = targets.reshape(-1)
         total += truth.size
-        for index in feasible_indices:
-            logits, _ = execute_integer_layers(inputs, candidates[index].layers, state.input_scale_exponents)
-            correct[index] += int(np.sum(_predictions(logits, state.task_type) == truth))
+        for index, candidate in enumerate(candidates):
+            logits, _ = execute_integer_layers(inputs, candidate.layers, state.input_scale_exponents)
+            correct[index] += np.count_nonzero(class_indices(logits, state.task_type) == truth)
     if total == 0:
         raise ValueError("Validation partition is empty")
-    for index in feasible_indices:
-        candidates[index].validation_accuracy = float(correct[index] / total)
+    for candidate, count in zip(candidates, correct):
+        candidate.validation_accuracy = float(count / total)
 
 
 def _select_candidate(candidates: list[Candidate], config: TaskConfig) -> Candidate:
-    feasible = [candidate for candidate in candidates if candidate.resources["feasible"]]
-    if not feasible:
-        failures = sorted({reason for candidate in candidates for reason in candidate.resources["constraint_failures"]})
-        raise RuntimeError(f"No candidate meets the declared profile; blocking constraint(s): {', '.join(failures)}")
-    best_accuracy = max(candidate.validation_accuracy for candidate in feasible)
+    best_accuracy = max(candidate.validation_accuracy for candidate in candidates)
     eligible = [
-        candidate for candidate in feasible
-        if candidate.validation_accuracy >= best_accuracy - config.selection.accuracy_tolerance
+        candidate for candidate in candidates
+        if candidate.validation_accuracy >= best_accuracy - config.selection.accuracy_tolerance_pp / 100
     ]
     return min(
         eligible,
@@ -152,9 +129,9 @@ def _evaluate_frozen_selection(
         if direct_exponent != exported_exponent:
             raise RuntimeError("Exported final-logit scale differs from the selected numerical model")
         maximum_difference = max(maximum_difference, int(np.max(np.abs(direct_logits - exported_logits), initial=0)))
-        predictions = _predictions(exported_logits, state.task_type)
-        truth = targets.astype(np.int64).reshape(-1)
-        correct += int(np.sum(predictions == truth))
+        predictions = executor.classes(exported_logits)
+        truth = targets.reshape(-1)
+        correct += np.count_nonzero(predictions == truth)
         total += truth.size
     if total == 0:
         raise ValueError("Held-out test partition is empty")
@@ -170,20 +147,14 @@ def run_task(config: TaskConfig) -> Path:
     source = open_dataset(config.paths, config.dataset)
     state = fit_preprocessor(source, config.runtime.parquet_batch_rows)
     candidates = _build_candidates(config, source, state)
-    if not candidates:
-        raise RuntimeError(f"No structurally distinct candidates were produced for {config.dataset.task}")
-    _evaluate_validation(candidates, config, source, state)
-    selected = _select_candidate(candidates, config)
-    final_output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f".{final_output.stem}-selected-", dir=final_output.parent) as temporary:
-        staged = Path(temporary) / final_output.name
-        export_package(
-            config, state, selected.layers, selected.resources, selected.identifier, staged
-        )
-        held_out_accuracy = _evaluate_frozen_selection(
-            selected, Executor(staged), config, source, state
-        )
-        staged.replace(final_output)
+    feasible = [candidate for candidate in candidates if candidate.resources["feasible"]]
+    if not feasible:
+        failures = sorted({reason for candidate in candidates for reason in candidate.resources["constraint_failures"]})
+        raise RuntimeError(f"No candidate meets the declared profile; blocking constraint(s): {', '.join(failures)}")
+    _evaluate_validation(feasible, config, source, state)
+    selected = _select_candidate(feasible, config)
+    with staged_package(config, state, selected.layers, selected.resources, selected.identifier) as staged:
+        held_out_accuracy = _evaluate_frozen_selection(selected, Executor(staged), config, source, state)
     print(
         f"{config.dataset.task}: accuracy={held_out_accuracy:.4f}, "
         f"estimated_normalized_cost={selected.resources['normalized_cost']:.4f}, output={final_output}"
@@ -192,8 +163,8 @@ def run_task(config: TaskConfig) -> Path:
 
 
 def run_search(config: Config) -> list[Path]:
-    existing = [package_path(task) for task in config.tasks if package_path(task).exists()]
-    if existing:
-        raise FileExistsError(f"Selected package path already exists; preserve or move it before running: {existing[0]}")
-    require_tensorflow()
+    for task in config.tasks:
+        path = package_path(task)
+        if path.exists():
+            raise FileExistsError(f"Selected model package already exists: {path}")
     return [run_task(task) for task in config.tasks]

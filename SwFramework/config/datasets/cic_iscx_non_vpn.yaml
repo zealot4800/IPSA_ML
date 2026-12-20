@@ -1,0 +1,19 @@
+dataset:
+  id: cic_iscx_non_vpn
+  name: CIC-ISCX Non VPN
+  task: non_vpn_traffic_4class
+  directory: ETC/cic-iscx
+  files: {train: train.parquet, validation: validation.parquet, test: test.parquet}
+  target_column: traffic_class
+  task_type: multiclass_classification
+  feature_columns:
+    [packet_count, byte_count, duration_ticks, direction_changes,
+     length_min, length_max, length_mean, length_std,
+     iat_min_ticks, iat_max_ticks, iat_mean_ticks, iat_std_ticks,
+     dir0_packet_count, dir0_byte_count, dir0_length_mean, dir0_length_std,
+     dir0_duration_ticks, dir0_iat_mean_ticks,
+     dir1_packet_count, dir1_byte_count, dir1_length_mean, dir1_length_std,
+     dir1_duration_ticks, dir1_iat_mean_ticks]
+  categorical_columns: []
+  excluded_columns: [capture, flow, source_archive, source_row]
+  label_mapping: {CHAT: 0, STREAMING: 1, FT: 2, VOIP: 3}

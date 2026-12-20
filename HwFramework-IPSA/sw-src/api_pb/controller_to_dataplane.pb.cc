@@ -887,7 +887,13 @@ constexpr NeuronPrimitiveContext::NeuronPrimitiveContext(
   , outputscaleexponent_(0)
   , saturatingarithmetic_(false)
   , classification_(0)
-{}
+
+  , layerinputcount_(0u)
+  , inputbegin_(0u)
+  , layeroutputcount_(0u)
+  , outputbegin_(0u)
+  , validinputcount_(0u)
+  , validneuroncount_(0u){}
 struct NeuronPrimitiveContextDefaultTypeInternal {
   constexpr NeuronPrimitiveContextDefaultTypeInternal()
     : _instance(::PROTOBUF_NAMESPACE_ID::internal::ConstantInitialized{}) {}
@@ -1515,6 +1521,12 @@ const ::PROTOBUF_NAMESPACE_ID::uint32 TableStruct_controller_5fto_5fdataplane_2e
   PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, nearestevenrounding_),
   PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, saturatingarithmetic_),
   PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, classification_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, layerinputcount_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, inputbegin_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, layeroutputcount_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, outputbegin_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, validinputcount_),
+  PROTOBUF_FIELD_OFFSET(::rp4::NeuronPrimitiveContext, validneuroncount_),
   ~0u,  // no _has_bits_
   PROTOBUF_FIELD_OFFSET(::rp4::LoadNeuronPrimitiveContextReq, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -1623,12 +1635,12 @@ static const ::PROTOBUF_NAMESPACE_ID::internal::MigrationSchema schemas[] PROTOB
   { 497, -1, -1, sizeof(::rp4::ClearExpTableReq)},
   { 503, -1, -1, sizeof(::rp4::ClearExpTableResp)},
   { 510, -1, -1, sizeof(::rp4::NeuronPrimitiveContext)},
-  { 535, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextReq)},
-  { 542, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextResp)},
-  { 549, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsReq)},
-  { 555, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsResp)},
-  { 562, -1, -1, sizeof(::rp4::RunQuantizedModelReq)},
-  { 569, -1, -1, sizeof(::rp4::RunQuantizedModelResp)},
+  { 541, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextReq)},
+  { 548, -1, -1, sizeof(::rp4::LoadNeuronPrimitiveContextResp)},
+  { 555, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsReq)},
+  { 561, -1, -1, sizeof(::rp4::ClearNeuronPrimitiveContextsResp)},
+  { 568, -1, -1, sizeof(::rp4::RunQuantizedModelReq)},
+  { 575, -1, -1, sizeof(::rp4::RunQuantizedModelResp)},
 };
 
 static ::PROTOBUF_NAMESPACE_ID::Message const * const file_default_instances[] = {
@@ -1810,7 +1822,7 @@ const char descriptor_table_protodef_controller_5fto_5fdataplane_2eproto[] PROTO
   "\030\002 \001(\r\022\022\n\nvalueScale\030\003 \001(\r\")\n\020LoadExpTab"
   "leResp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\"\022\n\020ClearEx"
   "pTableReq\"*\n\021ClearExpTableResp\022\025\n\003res\030\001 "
-  "\001(\0162\010.rp4.Res\"\233\004\n\026NeuronPrimitiveContext"
+  "\001(\0162\010.rp4.Res\"\252\005\n\026NeuronPrimitiveContext"
   "\022\021\n\tcontextId\030\001 \001(\r\022\021\n\tnumInputs\030\002 \001(\r\022\022"
   "\n\nnumNeurons\030\003 \001(\r\022\025\n\rinputBitwidth\030\004 \001("
   "\r\022\026\n\016outputBitwidth\030\005 \001(\r\022\023\n\013outputShift"
@@ -1823,84 +1835,88 @@ const char descriptor_table_protodef_controller_5fto_5fdataplane_2eproto[] PROTO
   "Bitwidth\030\017 \001(\r\022\033\n\023outputScaleExponent\030\020 "
   "\001(\021\022\033\n\023nearestEvenRounding\030\021 \001(\010\022\034\n\024satu"
   "ratingArithmetic\030\022 \001(\010\0223\n\016classification"
-  "\030\023 \001(\0162\033.rp4.ClassificationFunction\"M\n\035L"
-  "oadNeuronPrimitiveContextReq\022,\n\007context\030"
-  "\001 \001(\0132\033.rp4.NeuronPrimitiveContext\"7\n\036Lo"
-  "adNeuronPrimitiveContextResp\022\025\n\003res\030\001 \001("
-  "\0162\010.rp4.Res\"!\n\037ClearNeuronPrimitiveConte"
-  "xtsReq\"9\n ClearNeuronPrimitiveContextsRe"
-  "sp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\"(\n\024RunQuantize"
-  "dModelReq\022\020\n\010features\030\001 \003(\021\"Q\n\025RunQuanti"
-  "zedModelResp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\022\022\n\np"
-  "rediction\030\002 \001(\r\022\r\n\005error\030\003 \001(\t*\027\n\003Res\022\006\n"
-  "\002OK\020\000\022\010\n\004FAIL\020\001*1\n\tFieldType\022\006\n\002FD\020\000\022\t\n\005"
-  "VALID\020\001\022\007\n\003HIT\020\002\022\010\n\004MISS\020\003*M\n\rParameterT"
-  "ype\022\014\n\010CONSTANT\020\000\022\n\n\006HEADER\020\001\022\t\n\005FIELD\020\002"
-  "\022\t\n\005PARAM\020\003\022\014\n\010OPERATOR\020\004*A\n\014RelationCod"
-  "e\022\006\n\002GT\020\000\022\007\n\003GTE\020\001\022\006\n\002LT\020\002\022\007\n\003LTE\020\003\022\006\n\002E"
-  "Q\020\004\022\007\n\003NEQ\020\005*%\n\rGateEntryType\022\t\n\005TABLE\020\000"
-  "\022\t\n\005STAGE\020\001*,\n\tMatchType\022\t\n\005EXACT\020\000\022\013\n\007T"
-  "ERNARY\020\001\022\007\n\003LPM\020\002*\330\001\n\006OpCode\022\007\n\003ADD\020\000\022\007\n"
-  "\003SUB\020\001\022\r\n\tSET_FIELD\020\002\022\016\n\nCOPY_FIELD\020\003\022\016\n"
-  "\nSHIFT_LEFT\020\004\022\017\n\013SHIFT_RIGHT\020\005\022\013\n\007BIT_AN"
-  "D\020\006\022\n\n\006BIT_OR\020\007\022\013\n\007BIT_XOR\020\010\022\013\n\007BIT_NEG\020"
-  "\t\022\007\n\003MUL\020\n\022\007\n\003DIV\020\013\022\024\n\020NEURON_PRIMITIVE\020"
-  "\014\022\022\n\016SIGMOID_LOOKUP\020\r\022\r\n\tSUM_BLOCK\020\016*R\n\022"
-  "ActivationFunction\022\014\n\010ACT_NONE\020\000\022\014\n\010ACT_"
-  "RELU\020\001\022\017\n\013ACT_SIGMOID\020\002\022\017\n\013ACT_SOFTMAX\020\003"
-  "*a\n\026ClassificationFunction\022\016\n\nCLASS_NONE"
-  "\020\000\022\032\n\026CLASS_BINARY_THRESHOLD\020\001\022\033\n\027CLASS_"
-  "MULTICLASS_ARGMAX\020\0022\260\016\n\nCfgService\0228\n\013se"
-  "tMetadata\022\023.rp4.SetMetadataReq\032\024.rp4.Set"
-  "MetadataResp\022<\n\017initParserLevel\022\023.rp4.Pa"
-  "rserLevelReq\032\024.rp4.ParserLevelResp\022A\n\016mo"
-  "dParserEntry\022\026.rp4.ModParserEntryReq\032\027.r"
-  "p4.ModParserEntryResp\0228\n\013clearParser\022\023.r"
-  "p4.ClearParserReq\032\024.rp4.ClearParserResp\022"
-  "J\n\021insertRelationExp\022\031.rp4.InsertRelatio"
-  "nExpReq\032\032.rp4.InsertRelationExpResp\022G\n\020c"
-  "learRelationExp\022\030.rp4.ClearRelationExpRe"
-  "q\032\031.rp4.ClearRelationExpResp\0228\n\013clearRes"
-  "Map\022\023.rp4.ClearResMapReq\032\024.rp4.ClearResM"
-  "apResp\0222\n\tmodResMap\022\021.rp4.ModResMapReq\032\022"
-  ".rp4.ModResMapResp\022P\n\023setDefaultGateEntr"
-  "y\022\033.rp4.SetDefaultGateEntryReq\032\034.rp4.Set"
-  "DefaultGateEntryResp\0225\n\nsetNoTable\022\022.rp4"
-  ".SetNoTableReq\032\023.rp4.SetNoTableResp\022>\n\rs"
-  "etActionProc\022\025.rp4.SetActionProcReq\032\026.rp"
-  "4.SetActionProcResp\022;\n\014setMemConfig\022\024.rp"
-  "4.SetMemConfigReq\032\025.rp4.SetMemConfigResp"
-  "\022;\n\014setFieldInfo\022\024.rp4.SetFieldInfoReq\032\025"
-  ".rp4.SetFieldInfoResp\022A\n\016clearOldConfig\022"
-  "\026.rp4.ClearOldConfigReq\032\027.rp4.ClearOldCo"
-  "nfigResp\022;\n\014setMissActId\022\024.rp4.SetMissAc"
-  "tIdReq\032\025.rp4.SetMissActIdResp\022D\n\017insertS"
-  "ramEntry\022\027.rp4.InsertSramEntryReq\032\030.rp4."
-  "InsertSramEntryResp\022D\n\017insertTcamEntry\022\027"
-  ".rp4.InsertTcamEntryReq\032\030.rp4.InsertTcam"
-  "EntryResp\022;\n\014insertAction\022\024.rp4.InsertAc"
-  "tionReq\032\025.rp4.InsertActionResp\0228\n\013clearA"
-  "ction\022\023.rp4.ClearActionReq\032\024.rp4.ClearAc"
-  "tionResp\0222\n\tdelAction\022\021.rp4.DelActionReq"
-  "\032\022.rp4.DelActionResp\022G\n\020loadSigmoidTable"
-  "\022\030.rp4.LoadSigmoidTableReq\032\031.rp4.LoadSig"
-  "moidTableResp\022J\n\021clearSigmoidTable\022\031.rp4"
-  ".ClearSigmoidTableReq\032\032.rp4.ClearSigmoid"
-  "TableResp\022;\n\014loadExpTable\022\024.rp4.LoadExpT"
-  "ableReq\032\025.rp4.LoadExpTableResp\022>\n\rclearE"
-  "xpTable\022\025.rp4.ClearExpTableReq\032\026.rp4.Cle"
-  "arExpTableResp\022e\n\032loadNeuronPrimitiveCon"
-  "text\022\".rp4.LoadNeuronPrimitiveContextReq"
-  "\032#.rp4.LoadNeuronPrimitiveContextResp\022k\n"
-  "\034clearNeuronPrimitiveContexts\022$.rp4.Clea"
-  "rNeuronPrimitiveContextsReq\032%.rp4.ClearN"
-  "euronPrimitiveContextsResp\022J\n\021runQuantiz"
-  "edModel\022\031.rp4.RunQuantizedModelReq\032\032.rp4"
-  ".RunQuantizedModelRespb\006proto3"
+  "\030\023 \001(\0162\033.rp4.ClassificationFunction\022\027\n\017l"
+  "ayerInputCount\030\024 \001(\r\022\022\n\ninputBegin\030\025 \001(\r"
+  "\022\030\n\020layerOutputCount\030\026 \001(\r\022\023\n\013outputBegi"
+  "n\030\027 \001(\r\022\027\n\017validInputCount\030\030 \001(\r\022\030\n\020vali"
+  "dNeuronCount\030\031 \001(\r\"M\n\035LoadNeuronPrimitiv"
+  "eContextReq\022,\n\007context\030\001 \001(\0132\033.rp4.Neuro"
+  "nPrimitiveContext\"7\n\036LoadNeuronPrimitive"
+  "ContextResp\022\025\n\003res\030\001 \001(\0162\010.rp4.Res\"!\n\037Cl"
+  "earNeuronPrimitiveContextsReq\"9\n ClearNe"
+  "uronPrimitiveContextsResp\022\025\n\003res\030\001 \001(\0162\010"
+  ".rp4.Res\"(\n\024RunQuantizedModelReq\022\020\n\010feat"
+  "ures\030\001 \003(\021\"Q\n\025RunQuantizedModelResp\022\025\n\003r"
+  "es\030\001 \001(\0162\010.rp4.Res\022\022\n\nprediction\030\002 \001(\r\022\r"
+  "\n\005error\030\003 \001(\t*\027\n\003Res\022\006\n\002OK\020\000\022\010\n\004FAIL\020\001*1"
+  "\n\tFieldType\022\006\n\002FD\020\000\022\t\n\005VALID\020\001\022\007\n\003HIT\020\002\022"
+  "\010\n\004MISS\020\003*M\n\rParameterType\022\014\n\010CONSTANT\020\000"
+  "\022\n\n\006HEADER\020\001\022\t\n\005FIELD\020\002\022\t\n\005PARAM\020\003\022\014\n\010OP"
+  "ERATOR\020\004*A\n\014RelationCode\022\006\n\002GT\020\000\022\007\n\003GTE\020"
+  "\001\022\006\n\002LT\020\002\022\007\n\003LTE\020\003\022\006\n\002EQ\020\004\022\007\n\003NEQ\020\005*%\n\rG"
+  "ateEntryType\022\t\n\005TABLE\020\000\022\t\n\005STAGE\020\001*,\n\tMa"
+  "tchType\022\t\n\005EXACT\020\000\022\013\n\007TERNARY\020\001\022\007\n\003LPM\020\002"
+  "*\330\001\n\006OpCode\022\007\n\003ADD\020\000\022\007\n\003SUB\020\001\022\r\n\tSET_FIE"
+  "LD\020\002\022\016\n\nCOPY_FIELD\020\003\022\016\n\nSHIFT_LEFT\020\004\022\017\n\013"
+  "SHIFT_RIGHT\020\005\022\013\n\007BIT_AND\020\006\022\n\n\006BIT_OR\020\007\022\013"
+  "\n\007BIT_XOR\020\010\022\013\n\007BIT_NEG\020\t\022\007\n\003MUL\020\n\022\007\n\003DIV"
+  "\020\013\022\024\n\020NEURON_PRIMITIVE\020\014\022\022\n\016SIGMOID_LOOK"
+  "UP\020\r\022\r\n\tSUM_BLOCK\020\016*R\n\022ActivationFunctio"
+  "n\022\014\n\010ACT_NONE\020\000\022\014\n\010ACT_RELU\020\001\022\017\n\013ACT_SIG"
+  "MOID\020\002\022\017\n\013ACT_SOFTMAX\020\003*a\n\026Classificatio"
+  "nFunction\022\016\n\nCLASS_NONE\020\000\022\032\n\026CLASS_BINAR"
+  "Y_THRESHOLD\020\001\022\033\n\027CLASS_MULTICLASS_ARGMAX"
+  "\020\0022\260\016\n\nCfgService\0228\n\013setMetadata\022\023.rp4.S"
+  "etMetadataReq\032\024.rp4.SetMetadataResp\022<\n\017i"
+  "nitParserLevel\022\023.rp4.ParserLevelReq\032\024.rp"
+  "4.ParserLevelResp\022A\n\016modParserEntry\022\026.rp"
+  "4.ModParserEntryReq\032\027.rp4.ModParserEntry"
+  "Resp\0228\n\013clearParser\022\023.rp4.ClearParserReq"
+  "\032\024.rp4.ClearParserResp\022J\n\021insertRelation"
+  "Exp\022\031.rp4.InsertRelationExpReq\032\032.rp4.Ins"
+  "ertRelationExpResp\022G\n\020clearRelationExp\022\030"
+  ".rp4.ClearRelationExpReq\032\031.rp4.ClearRela"
+  "tionExpResp\0228\n\013clearResMap\022\023.rp4.ClearRe"
+  "sMapReq\032\024.rp4.ClearResMapResp\0222\n\tmodResM"
+  "ap\022\021.rp4.ModResMapReq\032\022.rp4.ModResMapRes"
+  "p\022P\n\023setDefaultGateEntry\022\033.rp4.SetDefaul"
+  "tGateEntryReq\032\034.rp4.SetDefaultGateEntryR"
+  "esp\0225\n\nsetNoTable\022\022.rp4.SetNoTableReq\032\023."
+  "rp4.SetNoTableResp\022>\n\rsetActionProc\022\025.rp"
+  "4.SetActionProcReq\032\026.rp4.SetActionProcRe"
+  "sp\022;\n\014setMemConfig\022\024.rp4.SetMemConfigReq"
+  "\032\025.rp4.SetMemConfigResp\022;\n\014setFieldInfo\022"
+  "\024.rp4.SetFieldInfoReq\032\025.rp4.SetFieldInfo"
+  "Resp\022A\n\016clearOldConfig\022\026.rp4.ClearOldCon"
+  "figReq\032\027.rp4.ClearOldConfigResp\022;\n\014setMi"
+  "ssActId\022\024.rp4.SetMissActIdReq\032\025.rp4.SetM"
+  "issActIdResp\022D\n\017insertSramEntry\022\027.rp4.In"
+  "sertSramEntryReq\032\030.rp4.InsertSramEntryRe"
+  "sp\022D\n\017insertTcamEntry\022\027.rp4.InsertTcamEn"
+  "tryReq\032\030.rp4.InsertTcamEntryResp\022;\n\014inse"
+  "rtAction\022\024.rp4.InsertActionReq\032\025.rp4.Ins"
+  "ertActionResp\0228\n\013clearAction\022\023.rp4.Clear"
+  "ActionReq\032\024.rp4.ClearActionResp\0222\n\tdelAc"
+  "tion\022\021.rp4.DelActionReq\032\022.rp4.DelActionR"
+  "esp\022G\n\020loadSigmoidTable\022\030.rp4.LoadSigmoi"
+  "dTableReq\032\031.rp4.LoadSigmoidTableResp\022J\n\021"
+  "clearSigmoidTable\022\031.rp4.ClearSigmoidTabl"
+  "eReq\032\032.rp4.ClearSigmoidTableResp\022;\n\014load"
+  "ExpTable\022\024.rp4.LoadExpTableReq\032\025.rp4.Loa"
+  "dExpTableResp\022>\n\rclearExpTable\022\025.rp4.Cle"
+  "arExpTableReq\032\026.rp4.ClearExpTableResp\022e\n"
+  "\032loadNeuronPrimitiveContext\022\".rp4.LoadNe"
+  "uronPrimitiveContextReq\032#.rp4.LoadNeuron"
+  "PrimitiveContextResp\022k\n\034clearNeuronPrimi"
+  "tiveContexts\022$.rp4.ClearNeuronPrimitiveC"
+  "ontextsReq\032%.rp4.ClearNeuronPrimitiveCon"
+  "textsResp\022J\n\021runQuantizedModel\022\031.rp4.Run"
+  "QuantizedModelReq\032\032.rp4.RunQuantizedMode"
+  "lRespb\006proto3"
   ;
 static ::PROTOBUF_NAMESPACE_ID::internal::once_flag descriptor_table_controller_5fto_5fdataplane_2eproto_once;
 const ::PROTOBUF_NAMESPACE_ID::internal::DescriptorTable descriptor_table_controller_5fto_5fdataplane_2eproto = {
-  false, false, 7710, descriptor_table_protodef_controller_5fto_5fdataplane_2eproto, "controller_to_dataplane.proto",
+  false, false, 7853, descriptor_table_protodef_controller_5fto_5fdataplane_2eproto, "controller_to_dataplane.proto",
   &descriptor_table_controller_5fto_5fdataplane_2eproto_once, nullptr, 0, 69,
   schemas, file_default_instances, TableStruct_controller_5fto_5fdataplane_2eproto::offsets,
   file_level_metadata_controller_5fto_5fdataplane_2eproto, file_level_enum_descriptors_controller_5fto_5fdataplane_2eproto, file_level_service_descriptors_controller_5fto_5fdataplane_2eproto,
@@ -15598,16 +15614,16 @@ NeuronPrimitiveContext::NeuronPrimitiveContext(const NeuronPrimitiveContext& fro
       inputscaleexponents_(from.inputscaleexponents_) {
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
   ::memcpy(&contextid_, &from.contextid_,
-    static_cast<size_t>(reinterpret_cast<char*>(&classification_) -
-    reinterpret_cast<char*>(&contextid_)) + sizeof(classification_));
+    static_cast<size_t>(reinterpret_cast<char*>(&validneuroncount_) -
+    reinterpret_cast<char*>(&contextid_)) + sizeof(validneuroncount_));
   // @@protoc_insertion_point(copy_constructor:rp4.NeuronPrimitiveContext)
 }
 
 void NeuronPrimitiveContext::SharedCtor() {
 ::memset(reinterpret_cast<char*>(this) + static_cast<size_t>(
     reinterpret_cast<char*>(&contextid_) - reinterpret_cast<char*>(this)),
-    0, static_cast<size_t>(reinterpret_cast<char*>(&classification_) -
-    reinterpret_cast<char*>(&contextid_)) + sizeof(classification_));
+    0, static_cast<size_t>(reinterpret_cast<char*>(&validneuroncount_) -
+    reinterpret_cast<char*>(&contextid_)) + sizeof(validneuroncount_));
 }
 
 NeuronPrimitiveContext::~NeuronPrimitiveContext() {
@@ -15641,8 +15657,8 @@ void NeuronPrimitiveContext::Clear() {
   biases_.Clear();
   inputscaleexponents_.Clear();
   ::memset(&contextid_, 0, static_cast<size_t>(
-      reinterpret_cast<char*>(&classification_) -
-      reinterpret_cast<char*>(&contextid_)) + sizeof(classification_));
+      reinterpret_cast<char*>(&validneuroncount_) -
+      reinterpret_cast<char*>(&contextid_)) + sizeof(validneuroncount_));
   _internal_metadata_.Clear<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>();
 }
 
@@ -15815,6 +15831,54 @@ const char* NeuronPrimitiveContext::_InternalParse(const char* ptr, ::PROTOBUF_N
         } else
           goto handle_unusual;
         continue;
+      // uint32 layerInputCount = 20;
+      case 20:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 160)) {
+          layerinputcount_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 inputBegin = 21;
+      case 21:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 168)) {
+          inputbegin_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 layerOutputCount = 22;
+      case 22:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 176)) {
+          layeroutputcount_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 outputBegin = 23;
+      case 23:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 184)) {
+          outputbegin_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 validInputCount = 24;
+      case 24:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 192)) {
+          validinputcount_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
+      // uint32 validNeuronCount = 25;
+      case 25:
+        if (PROTOBUF_PREDICT_TRUE(static_cast<::PROTOBUF_NAMESPACE_ID::uint8>(tag) == 200)) {
+          validneuroncount_ = ::PROTOBUF_NAMESPACE_ID::internal::ReadVarint32(&ptr);
+          CHK_(ptr);
+        } else
+          goto handle_unusual;
+        continue;
       default:
         goto handle_unusual;
     }  // switch
@@ -15969,6 +16033,42 @@ failure:
       19, this->_internal_classification(), target);
   }
 
+  // uint32 layerInputCount = 20;
+  if (this->_internal_layerinputcount() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(20, this->_internal_layerinputcount(), target);
+  }
+
+  // uint32 inputBegin = 21;
+  if (this->_internal_inputbegin() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(21, this->_internal_inputbegin(), target);
+  }
+
+  // uint32 layerOutputCount = 22;
+  if (this->_internal_layeroutputcount() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(22, this->_internal_layeroutputcount(), target);
+  }
+
+  // uint32 outputBegin = 23;
+  if (this->_internal_outputbegin() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(23, this->_internal_outputbegin(), target);
+  }
+
+  // uint32 validInputCount = 24;
+  if (this->_internal_validinputcount() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(24, this->_internal_validinputcount(), target);
+  }
+
+  // uint32 validNeuronCount = 25;
+  if (this->_internal_validneuroncount() != 0) {
+    target = stream->EnsureSpace(target);
+    target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::WriteUInt32ToArray(25, this->_internal_validneuroncount(), target);
+  }
+
   if (PROTOBUF_PREDICT_FALSE(_internal_metadata_.have_unknown_fields())) {
     target = ::PROTOBUF_NAMESPACE_ID::internal::WireFormat::InternalSerializeUnknownFieldsToArray(
         _internal_metadata_.unknown_fields<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(::PROTOBUF_NAMESPACE_ID::UnknownFieldSet::default_instance), target, stream);
@@ -16114,6 +16214,48 @@ size_t NeuronPrimitiveContext::ByteSizeLong() const {
       ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::EnumSize(this->_internal_classification());
   }
 
+  // uint32 layerInputCount = 20;
+  if (this->_internal_layerinputcount() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32Size(
+        this->_internal_layerinputcount());
+  }
+
+  // uint32 inputBegin = 21;
+  if (this->_internal_inputbegin() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32Size(
+        this->_internal_inputbegin());
+  }
+
+  // uint32 layerOutputCount = 22;
+  if (this->_internal_layeroutputcount() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32Size(
+        this->_internal_layeroutputcount());
+  }
+
+  // uint32 outputBegin = 23;
+  if (this->_internal_outputbegin() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32Size(
+        this->_internal_outputbegin());
+  }
+
+  // uint32 validInputCount = 24;
+  if (this->_internal_validinputcount() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32Size(
+        this->_internal_validinputcount());
+  }
+
+  // uint32 validNeuronCount = 25;
+  if (this->_internal_validneuroncount() != 0) {
+    total_size += 2 +
+      ::PROTOBUF_NAMESPACE_ID::internal::WireFormatLite::UInt32Size(
+        this->_internal_validneuroncount());
+  }
+
   return MaybeComputeUnknownFieldsSize(total_size, &_cached_size_);
 }
 
@@ -16187,6 +16329,24 @@ void NeuronPrimitiveContext::MergeFrom(const NeuronPrimitiveContext& from) {
   if (from._internal_classification() != 0) {
     _internal_set_classification(from._internal_classification());
   }
+  if (from._internal_layerinputcount() != 0) {
+    _internal_set_layerinputcount(from._internal_layerinputcount());
+  }
+  if (from._internal_inputbegin() != 0) {
+    _internal_set_inputbegin(from._internal_inputbegin());
+  }
+  if (from._internal_layeroutputcount() != 0) {
+    _internal_set_layeroutputcount(from._internal_layeroutputcount());
+  }
+  if (from._internal_outputbegin() != 0) {
+    _internal_set_outputbegin(from._internal_outputbegin());
+  }
+  if (from._internal_validinputcount() != 0) {
+    _internal_set_validinputcount(from._internal_validinputcount());
+  }
+  if (from._internal_validneuroncount() != 0) {
+    _internal_set_validneuroncount(from._internal_validneuroncount());
+  }
   _internal_metadata_.MergeFrom<::PROTOBUF_NAMESPACE_ID::UnknownFieldSet>(from._internal_metadata_);
 }
 
@@ -16208,8 +16368,8 @@ void NeuronPrimitiveContext::InternalSwap(NeuronPrimitiveContext* other) {
   biases_.InternalSwap(&other->biases_);
   inputscaleexponents_.InternalSwap(&other->inputscaleexponents_);
   ::PROTOBUF_NAMESPACE_ID::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(NeuronPrimitiveContext, classification_)
-      + sizeof(NeuronPrimitiveContext::classification_)
+      PROTOBUF_FIELD_OFFSET(NeuronPrimitiveContext, validneuroncount_)
+      + sizeof(NeuronPrimitiveContext::validneuroncount_)
       - PROTOBUF_FIELD_OFFSET(NeuronPrimitiveContext, contextid_)>(
           reinterpret_cast<char*>(&contextid_),
           reinterpret_cast<char*>(&other->contextid_));

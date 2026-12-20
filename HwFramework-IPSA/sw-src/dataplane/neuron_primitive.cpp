@@ -399,15 +399,25 @@ bool NeuronPrimitiveManager::upsert_context(const NeuronPrimitiveContext& ctx) {
         LOG(ERROR) << "Neuron primitive: context must specify non-zero inputs and neurons.";
         return false;
     }
-    if (ctx.weights.size() != ctx.num_inputs * ctx.num_neurons) {
+    if (ctx.weights.size() != size_t(ctx.num_inputs) * ctx.num_neurons) {
         LOG(ERROR) << "Neuron primitive: weights size mismatch. Expected "
                    << ctx.num_inputs * ctx.num_neurons << " but got "
                    << ctx.weights.size();
         return false;
     }
-    if (ctx.biases.size() != ctx.num_neurons) {
+    if ((ctx.fixed_block() && (!ctx.tiled() || ctx.valid_inputs() == 0 || ctx.valid_neurons() == 0 ||
+        ctx.valid_inputs() > ctx.num_inputs || ctx.valid_neurons() > ctx.num_neurons)) ||
+        (!ctx.tiled() && (ctx.input_begin || ctx.layer_outputs || ctx.output_begin)) ||
+        (ctx.tiled() && (!ctx.power_of_two_weights || ctx.layer_inputs > 256 || ctx.layer_outputs > 256 ||
+        ctx.input_begin >= ctx.layer_inputs || ctx.valid_inputs() > ctx.layer_inputs - ctx.input_begin ||
+        ctx.output_begin >= ctx.layer_outputs || ctx.valid_neurons() > ctx.layer_outputs - ctx.output_begin ||
+        ctx.num_inputs > 256 || ctx.num_neurons > NeuronTileState::max_neurons))) {
+        LOG(ERROR) << "Neuron primitive: invalid tile dimensions.";
+        return false;
+    }
+    if (ctx.biases.size() != ctx.expected_biases()) {
         LOG(ERROR) << "Neuron primitive: biases size mismatch. Expected "
-                   << ctx.num_neurons << " but got " << ctx.biases.size();
+                   << ctx.expected_biases() << " but got " << ctx.biases.size();
         return false;
     }
     if (ctx.power_of_two_weights) {
@@ -432,9 +442,37 @@ bool NeuronPrimitiveManager::upsert_context(const NeuronPrimitiveContext& ctx) {
             LOG(ERROR) << "Neuron primitive: classification requires identity activation.";
             return false;
         }
+        if (ctx.fixed_block()) {
+            if (std::any_of(ctx.input_scale_exponents.begin() + ctx.valid_inputs(),
+                            ctx.input_scale_exponents.end(), [](int32_t value) { return value != 0; })) {
+                LOG(ERROR) << "Neuron primitive: scale padding must be zero.";
+                return false;
+            }
+            for (uint32_t neuron = 0; neuron < ctx.num_neurons; ++neuron) {
+                const bool padded = neuron >= ctx.valid_neurons();
+                const auto row = ctx.weights.begin() + size_t(neuron) * ctx.num_inputs;
+                const auto first_pad = row + (padded ? 0 : ctx.valid_inputs());
+                if (std::any_of(first_pad, row + ctx.num_inputs, [](int32_t value) { return value != 0; }) ||
+                    ((padded || !ctx.completes_neurons()) && ctx.biases[neuron] != 0)) {
+                    LOG(ERROR) << "Neuron primitive: weight and bias padding must be zero.";
+                    return false;
+                }
+            }
+        }
     }
 
     std::lock_guard<std::mutex> lock(mutex_);
+    if (ctx.tiled()) {
+        for (const auto& entry : contexts_) {
+            const auto& loaded = entry.second;
+            if (!loaded.tiled()) continue;
+            if (loaded.fixed_block() != ctx.fixed_block() ||
+                (ctx.fixed_block() && (loaded.num_inputs != ctx.num_inputs || loaded.num_neurons != ctx.num_neurons))) {
+                LOG(ERROR) << "Neuron primitive: NPB dimensions must match across stages.";
+                return false;
+            }
+        }
+    }
     contexts_[ctx.context_id] = ctx;
     return true;
 }
@@ -458,21 +496,29 @@ void NeuronPrimitiveManager::clear() {
     contexts_.clear();
 }
 
-Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& features) {
+Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& features, NeuronTileState* state) {
     if (ctx.num_inputs == 0 || ctx.num_neurons == 0) {
         LOG(ERROR) << "Neuron primitive: invalid context dimensions.";
         return make_zero_data(32);
     }
     const uint32_t out_width = ctx.output_bitwidth == 0 ? kFixedPointBitwidth : ctx.output_bitwidth;
     if (ctx.power_of_two_weights) {
-        std::vector<int32_t> input_vector;
-        if (!decode_value_vector(features, ctx.input_bitwidth, ctx.num_inputs,
-                                 true, input_vector)) {
-            return make_zero_data(ctx.num_neurons * out_width);
+        const bool complete = ctx.completes_neurons();
+        const uint32_t valid_neurons = ctx.valid_neurons();
+        if (ctx.tiled() && state == nullptr) {
+            LOG(ERROR) << "Neuron primitive: tiled execution requires per-packet state.";
+            return {};
         }
-        std::vector<int64_t> accumulators(ctx.num_neurons, 0);
+        std::vector<int32_t> input_vector;
+        if (!decode_value_vector(features, ctx.input_bitwidth, ctx.valid_inputs(),
+                                 true, input_vector)) {
+            return make_zero_data(valid_neurons * out_width);
+        }
+        input_vector.resize(ctx.num_inputs, 0);
+        std::vector<int64_t> accumulators(complete ? valid_neurons : 0);
         for (uint32_t neuron = 0; neuron < ctx.num_neurons; ++neuron) {
-            __int128 accumulator = ctx.biases[neuron];
+            const bool valid = neuron < valid_neurons;
+            __int128 accumulator = ctx.input_begin != 0 && valid ? state->partial[neuron] : 0;
             for (uint32_t input = 0; input < ctx.num_inputs; ++input) {
                 const int32_t code = ctx.weights[neuron * ctx.num_inputs + input];
                 if (code == 0) continue;
@@ -481,13 +527,23 @@ Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& fea
                                       weight_exponent - ctx.accumulator_scale_exponent;
                 if (shift < 0 || shift > 62) {
                     LOG(ERROR) << "Neuron primitive: unsafe product alignment shift " << shift;
-                    return make_zero_data(ctx.num_neurons * out_width);
+                    return make_zero_data(valid_neurons * out_width);
                 }
-                __int128 term = static_cast<__int128>(input_vector[input]) << shift;
+                const __int128 term = static_cast<__int128>(input_vector[input]) * (static_cast<__int128>(1) << shift);
                 accumulator += code <= 11 ? term : -term;
             }
-            accumulators[neuron] = saturate_signed(accumulator, ctx.accumulator_bitwidth);
+            if (!valid) continue;
+            if (complete) {
+                accumulators[neuron] = saturate_signed(accumulator + ctx.biases[neuron], ctx.accumulator_bitwidth);
+            } else {
+                if (accumulator < std::numeric_limits<int64_t>::min() || accumulator > std::numeric_limits<int64_t>::max()) {
+                    LOG(ERROR) << "Neuron primitive: partial sum exceeds the signed scratch width.";
+                    return {};
+                }
+                state->partial[neuron] = static_cast<int64_t>(accumulator);
+            }
         }
+        if (!complete) return {};
 
         if (ctx.classification != ClassificationFunction::NONE) {
             uint64_t prediction = 0;
@@ -497,6 +553,16 @@ Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& fea
                     return make_zero_data(out_width);
                 }
                 prediction = accumulators[0] >= 0 ? 1 : 0;
+            } else if (ctx.tiled()) {
+                for (uint32_t offset = 0; offset < accumulators.size(); ++offset) {
+                    const uint32_t index = ctx.output_begin + offset;
+                    if (index == 0 || accumulators[offset] > state->best_logit) {
+                        state->best_logit = accumulators[offset];
+                        state->best_class = index;
+                    }
+                }
+                if (!ctx.completes_layer()) return {};
+                prediction = state->best_class;
             } else {
                 for (uint32_t index = 1; index < accumulators.size(); ++index) {
                     if (accumulators[index] > accumulators[prediction]) prediction = index;
@@ -506,7 +572,7 @@ Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& fea
         }
 
         std::vector<uint64_t> encoded_outputs;
-        encoded_outputs.reserve(ctx.num_neurons);
+        encoded_outputs.reserve(valid_neurons);
         for (auto value : accumulators) {
             if (ctx.activation == ActivationFunction::RELU) {
                 value = std::max<int64_t>(value, 0);
@@ -514,7 +580,7 @@ Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& fea
                                                 ctx.output_scale_exponent, out_width);
             } else if (ctx.activation != ActivationFunction::NONE) {
                 LOG(ERROR) << "Neuron primitive: unsupported exported-model activation.";
-                return make_zero_data(ctx.num_neurons * out_width);
+                return make_zero_data(valid_neurons * out_width);
             }
             encoded_outputs.push_back(signed_bits(value, out_width));
         }

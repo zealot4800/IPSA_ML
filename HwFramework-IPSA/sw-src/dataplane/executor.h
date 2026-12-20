@@ -302,6 +302,7 @@ public:
     void run(PHV * phv, const std::vector<ActionParam*>& action_paras) {
         LOG(INFO) << "  Primitive run...";
         Data res = execute(phv, root, action_paras, 2);
+        if (res.data_len == 0) return;  // A partial NPB updates only its scratch state.
 
         auto *p = new Parameter();
         p->type = ParameterType::FIELD;
@@ -435,12 +436,12 @@ public:
                         int target_bits = lvalue ? lvalue->fd_len : 32;
                         return make_zero_data_bits(target_bits);
                     }
-                    int expected_bits = static_cast<int>(ctx->num_neurons * (ctx->output_bitwidth == 0 ? 32 : ctx->output_bitwidth));
-                    if (lvalue && expected_bits != lvalue->fd_len) {
-                        LOG(WARNING) << off << "   neuron primitive output width (" << expected_bits
+                    auto result = execute_neuron_primitive(*ctx, features, &phv->neuron_tile);
+                    if (lvalue && result.data_len && result.data_len != lvalue->fd_len) {
+                        LOG(WARNING) << off << "   neuron primitive output width (" << result.data_len
                                      << ") mismatches field width " << lvalue->fd_len;
                     }
-                    return execute_neuron_primitive(*ctx, features);
+                    return result;
                 }
                 case OpCode::SIGMOID_LOOKUP : {
                     Data input_data = execute(phv, etn->left, action_paras, of+1);

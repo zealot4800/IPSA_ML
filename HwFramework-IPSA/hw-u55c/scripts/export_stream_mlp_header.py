@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serialize Step 1 compiler output for the synthesized U55C MLP primitive."""
+"""Serialize jointly tiled compiler output for the synthesized U55C MLP primitive."""
 
 from __future__ import annotations
 
@@ -10,15 +10,15 @@ import struct
 
 
 MAGIC = 0x44504D4C
-VERSION = 1
+VERSION = 3
 MAX_CONTEXTS = 12
 MAX_INPUTS = 256
 MAX_NEURONS = 32
 MAX_VALUES = 256
 MAX_WEIGHTS = 65536
 MAX_BIASES = MAX_CONTEXTS * MAX_NEURONS
-HEADER_WORDS = 7
-CONTEXT_WORDS = 12
+HEADER_WORDS = 9
+CONTEXT_WORDS = 14
 SCALE_BASE = HEADER_WORDS + MAX_CONTEXTS * CONTEXT_WORDS
 CONFIG_WORDS = SCALE_BASE + MAX_CONTEXTS * MAX_INPUTS
 
@@ -28,7 +28,7 @@ def fail(message: str) -> None:
 
 
 def referenced_contexts(processors: dict) -> list[int]:
-    result: list[tuple[int, int]] = []
+    stages: dict[int, tuple[int, int]] = {}
     for key, processor in processors.items():
         if not key.startswith("processor_") or not isinstance(processor, dict):
             continue
@@ -50,8 +50,20 @@ def referenced_contexts(processors: dict) -> list[int]:
         if len(found) > 1:
             fail(f"{key} contains multiple neuron contexts")
         if found:
-            result.append((int(processor["id"]), found[0]))
-    return [context for _, context in sorted(result)]
+            stage = int(processor["id"])
+            if stage in stages:
+                fail(f"duplicate processor ID {stage}")
+            stages[stage] = (found[0], int(processor["next_proc"]))
+    result = []
+    stage = 0
+    while stage != -1:
+        if stage not in stages:
+            fail(f"processor chain is missing stage {stage} or contains a cycle")
+        context, stage = stages.pop(stage)
+        result.append(context)
+    if stages:
+        fail("processor chain leaves neuron contexts unvisited")
+    return result
 
 
 def serialize(compiled_dir: Path, output_dir: Path) -> None:
@@ -70,85 +82,110 @@ def serialize(compiled_dir: Path, output_dir: Path) -> None:
     input_count = len(model_input["feature_order"])
     if input_count == 0 or input_count > MAX_VALUES:
         fail("input dimension exceeds synthesized capacity")
+    block_inputs = int(metadata["placement"]["npb_input_capacity"])
+    block_outputs = int(metadata["placement"]["npb_neuron_capacity"])
+    if not 0 < block_inputs <= MAX_INPUTS or not 0 < block_outputs <= MAX_NEURONS:
+        fail("fixed NPB exceeds synthesized dimensions")
 
     config = [0] * CONFIG_WORDS
     weights: list[int] = []
     biases: list[int] = []
-    config[0:7] = [MAGIC, VERSION, len(contexts), input_count, 0, 0, 0]
+    config[:HEADER_WORDS] = [MAGIC, VERSION, len(contexts), input_count, 0, 0, 0, block_inputs, block_outputs]
     prior_layer = -1
-    expected_inputs = input_count
-    prior_layer_outputs = 0
-    next_output_begin = 0
+    layer_inputs = input_count
+    layer_outputs = 0
+    layer_classification = 0
+    layer_numerics = None
+    next_output = next_input = group_outputs = 0
+    partial_bounds = []
     for index, context in enumerate(contexts):
-        required = {
-            "layer_index", "num_inputs", "num_neurons", "layer_output_neurons",
-            "output_begin", "weights", "biases", "input_scale_exponents",
-            "accumulator_scale_exponent", "accumulator_bitwidth",
-            "output_scale_exponent", "activation", "classification",
-            "weight_encoding", "rounding", "overflow",
-        }
-        missing = sorted(required - context.keys())
-        if missing:
-            fail(f"context {index} is missing {', '.join(missing)}")
         layer = int(context["layer_index"])
-        inputs = int(context["num_inputs"])
-        outputs = int(context["num_neurons"])
-        layer_outputs = int(context["layer_output_neurons"])
+        if int(context["num_inputs"]) != block_inputs or int(context["num_neurons"]) != block_outputs:
+            fail(f"context {index} changes fixed NPB dimensions")
+        inputs = int(context["valid_input_count"])
+        outputs = int(context["valid_neuron_count"])
+        input_begin = int(context["input_begin"])
         output_begin = int(context["output_begin"])
         accumulator_bits = int(context["accumulator_bitwidth"])
-        if layer < prior_layer or inputs <= 0 or inputs > MAX_INPUTS or outputs <= 0 or outputs > MAX_NEURONS:
-            fail(f"context {index} exceeds synthesized dimensions")
-        if layer_outputs <= 0 or layer_outputs > MAX_VALUES or output_begin + outputs > layer_outputs:
-            fail(f"context {index} has invalid output placement")
-        if accumulator_bits < 2 or accumulator_bits > 63:
-            fail(f"context {index} accumulator width is unsupported")
-        if index == 0:
-            if layer != 0 or inputs != expected_inputs or output_begin != 0:
-                fail("first context does not match model input")
-        elif layer == prior_layer:
-            if inputs != expected_inputs or layer_outputs != prior_layer_outputs or output_begin != next_output_begin:
-                fail(f"context {index} is not the next output chunk")
-        else:
-            if layer != prior_layer + 1 or next_output_begin != prior_layer_outputs or inputs != prior_layer_outputs or output_begin != 0:
+        acc_scale = int(context["accumulator_scale_exponent"])
+        out_scale = int(context["output_scale_exponent"])
+        numerics = (acc_scale, out_scale, accumulator_bits, context["activation"])
+        if layer != prior_layer:
+            if layer != prior_layer + 1 or next_input != 0 or next_output != layer_outputs or layer_classification:
                 fail(f"context {index} breaks layer dependencies")
-            expected_inputs = prior_layer_outputs
+            if index:
+                layer_inputs = layer_outputs
+            layer_outputs = int(context["layer_output_neurons"])
+            layer_classification = {"none": 0, "binary_threshold": 1, "multiclass_argmax": 2}.get(context["classification"])
+            layer_numerics = numerics
+            next_output = 0
+        if numerics != layer_numerics or not -62 <= out_scale - acc_scale <= 62:
+            fail(f"context {index} changes layer arithmetic or has an unsafe output scale")
+        if (not 0 < inputs <= block_inputs or not 0 < outputs <= block_outputs or
+                not 0 < layer_outputs <= MAX_VALUES or not 2 <= accumulator_bits <= 63):
+            fail(f"context {index} exceeds synthesized dimensions or widths")
+        if (int(context["layer_input_count"]) != layer_inputs or int(context["layer_output_neurons"]) != layer_outputs or
+                input_begin != next_input or output_begin != next_output or input_begin + inputs > layer_inputs or
+                output_begin + outputs > layer_outputs):
+            fail(f"context {index} has invalid tile offsets")
+        if input_begin == 0:
+            group_outputs = outputs
+            partial_bounds = [0] * outputs
+        if outputs != group_outputs:
+            fail(f"context {index} changes neuron group size before it is complete")
+        complete = input_begin + inputs == layer_inputs
+
         if context["weight_encoding"] != "pow2_code_v1" or context["rounding"] != "nearest_even" or context["overflow"] != "saturate":
             fail(f"context {index} numerical contract is unsupported")
         activation = {"none": 0, "identity": 0, "relu": 1}.get(context["activation"])
         classification = {"none": 0, "binary_threshold": 1, "multiclass_argmax": 2}.get(context["classification"])
-        if activation is None or classification is None:
-            fail(f"context {index} operation is unsupported")
-        if classification and (index + 1 != len(contexts) or activation != 0):
-            fail("classification must be the final identity context")
-        if classification == 1 and outputs != 1:
-            fail("binary threshold requires exactly one output")
+        if activation is None or classification is None or classification != layer_classification:
+            fail(f"context {index} operation is unsupported or changes classification within a layer")
+        if classification and (activation != 0 or (classification == 1 and layer_outputs != 1)):
+            fail(f"context {index} has invalid classification dimensions or activation")
+
         codes = [int(value) for value in context["weights"]]
         bias_values = [int(value) for value in context["biases"]]
         scales = [int(value) for value in context["input_scale_exponents"]]
-        if len(codes) != inputs * outputs or any(code < 0 or code > 22 for code in codes):
+        if len(codes) != block_inputs * block_outputs or any(code < 0 or code > 22 for code in codes):
             fail(f"context {index} weight encoding is invalid")
-        if len(bias_values) != outputs or len(scales) != inputs:
+        if len(bias_values) != block_outputs or len(scales) != block_inputs:
             fail(f"context {index} parameter dimensions are invalid")
+        if any(bias_values[outputs if complete else 0:]) or any(scales[inputs:]):
+            fail(f"context {index} bias and scale padding must be zero")
+        for output in range(block_outputs):
+            for column, scale in enumerate(scales):
+                code = codes[output * block_inputs + column]
+                if code:
+                    if output >= outputs or column >= inputs:
+                        fail(f"context {index} weight padding must be zero")
+                    shift = scale + code - (9 if code < 12 else 20) - acc_scale
+                    if not 0 <= shift <= 62:
+                        fail(f"context {index} has an unsafe weight alignment")
+                    partial_bounds[output] += 32768 << shift
+            if output < outputs and not complete and partial_bounds[output] > (1 << 63) - 1:
+                fail(f"context {index} exceeds the signed partial-sum width")
         if len(weights) + len(codes) > MAX_WEIGHTS or len(biases) + len(bias_values) > MAX_BIASES:
             fail("model parameters exceed synthesized memory")
+
         base = HEADER_WORDS + index * CONTEXT_WORDS
         config[base : base + CONTEXT_WORDS] = [
             layer, inputs, outputs, layer_outputs, output_begin, len(weights), len(biases),
-            activation, classification, int(context["accumulator_scale_exponent"]) & 0xFFFFFFFF,
-            accumulator_bits, int(context["output_scale_exponent"]) & 0xFFFFFFFF,
+            activation, classification, acc_scale & 0xFFFFFFFF,
+            accumulator_bits, out_scale & 0xFFFFFFFF,
+            layer_inputs, input_begin,
         ]
         for scale_index, scale in enumerate(scales):
             config[SCALE_BASE + index * MAX_INPUTS + scale_index] = scale & 0xFFFFFFFF
         weights.extend(codes)
         biases.extend(bias_values)
-        config[6] = classification or config[6]
         prior_layer = layer
-        prior_layer_outputs = layer_outputs
-        next_output_begin = output_begin + outputs
-    if config[6] == 0:
-        fail("compiled model has no classification context")
-    if next_output_begin != prior_layer_outputs:
-        fail("final layer output chunks are incomplete")
+        next_input = 0 if complete else input_begin + inputs
+        if complete:
+            next_output += outputs
+    if not layer_classification or next_input != 0 or next_output != layer_outputs:
+        fail("compiled model must end in a complete classification layer")
+    config[6] = layer_classification
     config[4] = len(weights)
     config[5] = len(biases)
     output_dir.mkdir(parents=True, exist_ok=True)

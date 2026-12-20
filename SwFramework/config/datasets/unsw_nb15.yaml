@@ -1,0 +1,12 @@
+dataset:
+  id: unsw_nb15
+  name: unsw-nb15
+  task: attack_category_10class
+  directory: IDS/unsw_nb15
+  files: {train: train.parquet, validation: validation.parquet, test: test.parquet}
+  target_column: attack_category
+  task_type: multiclass_classification
+  feature_columns: [proto, state, service, dur, sbytes, dbytes, sttl, dttl, sloss, dloss, sload, dload, spkts, dpkts, swin, dwin, stcpb, dtcpb, smeansz, dmeansz, trans_depth, res_bdy_len, sjit, djit, sintpkt, dintpkt, tcprtt, synack, ackdat, is_sm_ips_ports, ct_state_ttl, ct_flw_http_mthd, is_ftp_login, ct_ftp_cmd, ct_srv_src, ct_srv_dst, ct_dst_ltm, ct_src_ltm, ct_src_dport_ltm, ct_dst_sport_ltm, ct_dst_src_ltm]
+  categorical_columns: [proto, state, service]
+  excluded_columns: [attack_category, label, source_file, source_row, srcip, sport, dstip, dsport, stime, ltime]
+  label_mapping: {}

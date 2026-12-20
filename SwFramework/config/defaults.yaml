@@ -1,18 +1,11 @@
 mode: run
-datasets: [cicids, darknet, qos]
+datasets: [cicids_2017, unsw_nb15, cic_iscx_non_vpn, vnat_non_vpn, cic_iot, unsw_homenet]
 target_profile: config/target.yaml
 
 paths:
   dataset_root: dataset
   output_root: outputs
   primitive_catalogue: config/software_primitives.json
-
-split:
-  train: 0.70
-  validation: 0.15
-  test: 0.15
-  group_column: null
-  temporal_column: null
 
 preprocess:
   normalization: standard
@@ -24,7 +17,6 @@ training:
     - {id: mlp-32x16, hidden_widths: [32, 16]}
     - {id: mlp-64x32, hidden_widths: [64, 32]}
   activation: relu
-  dropout: 0
   batch_size: 256
   learning_rate: 0.001
   max_epochs: 50

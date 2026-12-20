@@ -69,16 +69,16 @@ extern "C" void ipsa_stream_dataplane(
     if (weight_count > MODEL_MAX_WEIGHTS) weight_count = MODEL_MAX_WEIGHTS;
     for (unsigned i = 0; i < MODEL_MAX_WEIGHTS; ++i) {
 #pragma HLS PIPELINE II=1
-        weights[i] = i < weight_count ? model_weights[i] : 0;
+        weights[i] = i < weight_count ? model_weights[i] : ap_uint<8>(0);
     }
     unsigned bias_count = config[MODEL_BIAS_COUNT];
     if (bias_count > MODEL_MAX_BIASES) bias_count = MODEL_MAX_BIASES;
     for (unsigned i = 0; i < MODEL_MAX_BIASES; ++i) {
 #pragma HLS PIPELINE II=1
-        biases[i] = i < bias_count ? model_biases[i] : 0;
+        biases[i] = i < bias_count ? model_biases[i] : ap_int<64>(0);
     }
 
-    const unsigned status = model_validate(config, weights);
+    const unsigned status = model_validate(config, weights, biases);
     unsigned final_prediction = 0;
     if (status == MODEL_STATUS_OK) {
         const unsigned input_count = config[MODEL_INPUT_COUNT];

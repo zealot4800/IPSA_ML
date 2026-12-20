@@ -84,6 +84,12 @@ namespace api {
             ctx_msg->set_nearestevenrounding(ctx.nearest_even_rounding);
             ctx_msg->set_saturatingarithmetic(ctx.saturating_arithmetic);
             ctx_msg->set_classification(static_cast<rp4::ClassificationFunction>(ctx.classification));
+            ctx_msg->set_layerinputcount(ctx.layer_inputs);
+            ctx_msg->set_inputbegin(ctx.input_begin);
+            ctx_msg->set_layeroutputcount(ctx.layer_outputs);
+            ctx_msg->set_outputbegin(ctx.output_begin);
+            ctx_msg->set_validinputcount(ctx.valid_input_count);
+            ctx_msg->set_validneuroncount(ctx.valid_neuron_count);
             for (auto weight : ctx.weights) {
                 ctx_msg->add_weights(weight);
             }

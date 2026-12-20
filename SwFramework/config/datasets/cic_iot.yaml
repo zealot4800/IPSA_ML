@@ -1,0 +1,14 @@
+dataset:
+  id: cic_iot
+  name: cic-iot
+  task: device_type_3class
+  directory: IDC/cic_iot
+  files: {train: train.parquet, validation: validation.parquet, test: test.parquet}
+  target_column: Type
+  task_type: multiclass_classification
+  feature_columns: []
+  categorical_columns: []
+  excluded_columns:
+    [DeviceName, CaptureFile, epoch_timestamp, ip_dst_new, most_freq_d_ip,
+     source_port, dest_port, most_freq_sport, most_freq_dport]
+  label_mapping: {}

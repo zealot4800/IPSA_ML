@@ -1,53 +1,43 @@
 # SwFramework
 
-## Configuration
+Each active profile reads three Parquet files from its directory under `SwFramework/dataset`.
 
-Configuration is split by responsibility:
+| Dataset | Profile | Directory |
+| --- | --- | --- |
+| CICIDS 2017 | `cicids_2017` | `IDS/cicids_2017/` |
+| UNSW-NB15 | `unsw_nb15` | `IDS/unsw_nb15/` |
+| CIC-ISCX Non VPN | `cic_iscx_non_vpn` | `ETC/cic-iscx/` |
+| VNAT Non VPN | `vnat_non_vpn` | `ETC/vnat/` |
+| CIC IoT | `cic_iot` | `IDC/cic_iot/` |
+| UNSW HomeNet | `unsw_homenet` | `IDC/unsw_homenet/` |
 
-- `config/defaults.yaml`: shared paths, partition policy, preprocessing, training, pruning, QAT, numerical, selection, output, and runtime settings.
-- `config/datasets/cicids.yaml`, `darknet.yaml`, and `qos.yaml`: dataset paths, task, features, target, exclusions, and label mapping.
-- `config/target.yaml`: provisional software hardware-approximation capacity and timing parameters.
-- `config/software_primitives.json`: versioned primitive definitions; it is not duplicated in YAML.
-
-`defaults.yaml` lists the dataset profiles to run. For each task the loader recursively applies shared defaults, then the dataset profile, then the selected target profile. Mappings merge recursively and lists replace earlier lists completely. Unknown or misplaced keys are rejected. Relative paths are resolved from `SwFramework/`; absolute user paths are accepted.
-
-The supplied values preserve the mandatory training → structural pruning → fine-tuning → integer-aware power-of-two QAT → primitive execution → resource-aware selection → export workflow. Existing train, validation, and held-out test Parquet partitions are preserved. No stage-skipping setting is provided.
-
-Run all configured tasks:
+The loader uses the existing `train.parquet`, `validation.parquet`, and `test.parquet` files as the three partitions. Run the following commands from the repository root to inspect and train the Non VPN profiles.
 
 ```bash
-python3 -m pip install -r SwFramework/requirements.txt
-python3 SwFramework/main.py
+python -m pip install -r SwFramework/requirements.txt
+python SwFramework/main.py --mode list
+python SwFramework/main.py --mode inspect --dataset cic_iscx_non_vpn --dataset vnat_non_vpn
+python SwFramework/main.py --mode run --dataset cic_iscx_non_vpn --dataset vnat_non_vpn
 ```
 
-Set `mode` in `defaults.yaml` to `list` to show partition sizes or `inspect` to show schemas without training.
+Both Non VPN profiles use 24 features per window to summarize packet counts, lengths, directions, and interarrival times. Capture, flow, and source-row identifiers are available for auditing and excluded from the model inputs.
 
-## Outputs and inference
+The IDC profiles predict the supplied `Type` label. CIC IoT has three device categories and UNSW HomeNet has 24. The profiles exclude device names, network addresses, capture identifiers, and absolute timestamps from the model inputs. The supplied partitions are used as provided.
 
-New packages use `outputs/<dataset>/<run_id>/`. A UTC timestamp plus a short random suffix is generated when `output.run_id` is null, preventing accidental overwrite. Existing models and results are not renamed.
-
-Each selected package contains:
-
-```text
-graph.json
-params.npz
-preprocess.json
-primitives.json
-config.yaml
+```bash
+python SwFramework/main.py --mode inspect --dataset cic_iot --dataset unsw_homenet
+python SwFramework/main.py --mode run --dataset cic_iot --dataset unsw_homenet
 ```
 
-`graph.json` plus `params.npz` is the final optimized model representation, so a duplicate `model.keras` parameter copy is intentionally not written. Architecture, class mapping, optimization provenance, numerical semantics, and analytical target costs live inside the package instead of its filenames.
+## Training and export
 
-```python
-import sys
-sys.path.insert(0, "SwFramework/src")
+Start with [`run_task` in search.py](src/search.py) to follow one dataset through the pipeline.
 
-from infer import predict
+1. [config.py](src/config.py) loads the defaults, dataset profile, and hardware limits. [data.py](src/data.py) streams the three supplied partitions. [preprocess.py](src/preprocess.py) learns feature transformations and label mappings from training rows only.
+2. [model.py](src/model.py) trains each ReLU MLP. [prune.py](src/prune.py) removes low-scoring neurons, and [qat.py](src/qat.py) trains the smaller models with power-of-two weights.
+3. [cost.py](src/cost.py) estimates resource use and runs integer inference. Among feasible models within 0.5 percentage points of the best validation accuracy by default, the search selects the lowest normalized cost.
+4. [export.py](src/export.py) writes a temporary package. [infer.py](src/infer.py) reloads it and checks its integer logits against the selected model on the test partition. The package is published only after this check passes.
 
-labels = predict("SwFramework/outputs/darknet/<run_id>", records)
-labels, probabilities = predict(
-    "SwFramework/outputs/darknet/<run_id>", records, probabilities=True
-)
-```
+Packages are written to `SwFramework/outputs/<dataset>/<run_id>/` for [IPSA compilation](../HwFramework-IPSA/sw-src/MlCompiler/README.md) and [U55C execution](../HwFramework-IPSA/hw-u55c/README.md).
 
-`records` is a pandas DataFrame or list of dictionaries containing the configured source features. Probabilities are computed on the host; dataplane decisions use the exported integer logits.
+For older custom profiles, remove the `split` section and `training.dropout`. The Parquet files define the partitions, and the supported MLP uses no dropout.

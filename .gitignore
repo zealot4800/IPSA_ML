@@ -1,7 +1,11 @@
 .venv/*
 .vscode/*
 .agents/*
+paper/*
 SwFramework/dataset/*
 SwFramework/src/__pycache__/*
 SwFramework/__pycache__/*
 SwFramework/saved_models/*
+IPSA_ML/*
+SwFramework/Data/*
+Outputs/*

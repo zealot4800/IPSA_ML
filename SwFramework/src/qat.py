@@ -1,19 +1,17 @@
 from __future__ import annotations
 
 from math import ceil, log2
-from typing import Any, Callable, Iterator
+from typing import Any
 
 import numpy as np
+import tensorflow as tf
 
-from config import Architecture, Numerical, QAT
-from model import dense_layers, require_tensorflow
-
-
-BatchFactory = Callable[[], Iterator[tuple[np.ndarray, np.ndarray]]]
+from config import FitSettings, Numerical
+from model import BatchFactory, hidden_activations
+from preprocess import power2_scale_exponent
 
 
 def power2_quantize_ste(weights: Any, numerical: Numerical) -> Any:
-    tf = require_tensorflow()
     magnitude = tf.abs(weights)
     safe = tf.maximum(magnitude, tf.cast(numerical.weight_zero_threshold, weights.dtype))
     exponent = tf.clip_by_value(
@@ -38,7 +36,7 @@ def power2_quantize_numpy(weights: np.ndarray, numerical: Numerical) -> np.ndarr
     return result
 
 
-def _fake_quantize(tf: Any, values: Any, scale_exponents: Any, bits: int) -> Any:
+def _fake_quantize(values: Any, scale_exponents: Any, bits: int) -> Any:
     scales = tf.pow(tf.cast(2.0, values.dtype), tf.cast(scale_exponents, values.dtype))
     integers = tf.round(values / scales)
     minimum = tf.cast(-(2 ** (bits - 1)), values.dtype)
@@ -48,21 +46,11 @@ def _fake_quantize(tf: Any, values: Any, scale_exponents: Any, bits: int) -> Any
 
 
 def calibrate_hidden_scale_exponents(model: Any, train_batches: BatchFactory, bits: int) -> tuple[int, ...]:
-    tf = require_tensorflow()
-    hidden = dense_layers(model)[:-1]
-    observer = tf.keras.Model(model.input, [layer.output for layer in hidden])
-    maxima = np.zeros(len(hidden), dtype=np.float64)
-    for inputs, _ in train_batches():
-        outputs = observer(inputs, training=False)
-        if len(hidden) == 1:
-            outputs = [outputs]
+    maxima = np.zeros(len(model.layers) - 1, dtype=np.float64)
+    for outputs in hidden_activations(model, train_batches):
         for index, output in enumerate(outputs):
             maxima[index] = max(maxima[index], float(np.max(np.abs(np.asarray(output)), initial=0.0)))
-    return tuple(_scale_exponent(value, bits) for value in maxima)
-
-
-def _scale_exponent(maximum: float, bits: int) -> int:
-    return 0 if maximum <= 0 else int(ceil(log2(maximum / (2 ** (bits - 1) - 1))))
+    return tuple(power2_scale_exponent(value, bits) for value in maxima)
 
 
 def conservative_accumulator_plan(
@@ -83,30 +71,22 @@ def conservative_accumulator_plan(
 
 def initialize_qat_model(
     source: Any,
-    architecture: Architecture,
     hidden_scale_exponents: tuple[int, ...],
     input_scale_exponents: tuple[int, ...],
     input_integer_bounds: tuple[int, ...],
     numerical: Numerical,
-    qat: QAT,
+    qat: FitSettings,
 ) -> Any:
-    tf = require_tensorflow()
 
     class InputQuantizer(tf.keras.layers.Layer):
-        def __init__(self, scale_exponents: tuple[int, ...], bits: int, **kwargs: Any) -> None:
-            super().__init__(**kwargs)
-            self.scale_exponents = scale_exponents
-            self.bits = bits
-
         def call(self, inputs: Any) -> Any:
-            return _fake_quantize(tf, inputs, tf.constant(self.scale_exponents), self.bits)
+            return _fake_quantize(inputs, tf.constant(input_scale_exponents), numerical.input_bits)
 
     class IntegerAwareDense(tf.keras.layers.Layer):
-        def __init__(self, units: int, input_scales: tuple[int, ...], accumulator_scale: int,
+        def __init__(self, units: int, accumulator_scale: int,
                      accumulator_bits: int, output_scale: int | None, **kwargs: Any) -> None:
             super().__init__(**kwargs)
             self.units = int(units)
-            self.input_scale_exponents = input_scales
             self.accumulator_scale_exponent = int(accumulator_scale)
             self.accumulator_bits = int(accumulator_bits)
             self.output_scale_exponent = output_scale
@@ -119,12 +99,12 @@ def initialize_qat_model(
         def call(self, inputs: Any) -> Any:
             kernel = tf.cast(power2_quantize_ste(self.kernel, numerical), tf.float64)
             exponent = tf.constant(self.accumulator_scale_exponent)
-            bias = _fake_quantize(tf, tf.cast(self.bias, tf.float64), exponent, numerical.bias_bits)
+            bias = _fake_quantize(tf.cast(self.bias, tf.float64), exponent, numerical.bias_bits)
             output = tf.linalg.matmul(tf.cast(inputs, tf.float64), kernel) + bias
-            output = _fake_quantize(tf, output, exponent, self.accumulator_bits)
+            output = _fake_quantize(output, exponent, self.accumulator_bits)
             if self.output_scale_exponent is not None:
                 output = tf.nn.relu(output)
-                output = _fake_quantize(tf, output, tf.constant(self.output_scale_exponent), numerical.hidden_activation_bits)
+                output = _fake_quantize(output, tf.constant(self.output_scale_exponent), numerical.hidden_activation_bits)
             return output
 
         def quantized_weights(self) -> tuple[np.ndarray, np.ndarray]:
@@ -132,19 +112,21 @@ def initialize_qat_model(
 
     layers: list[Any] = [
         tf.keras.layers.Input(shape=(int(source.input_shape[-1]),), name="features"),
-        InputQuantizer(input_scale_exponents, numerical.input_bits, name="input_quantizer"),
+        InputQuantizer(name="input_quantizer"),
     ]
     current_scales = input_scale_exponents
     current_bounds = input_integer_bounds
-    output_width = int(source.output_shape[-1])
-    for index, width in enumerate((*architecture.hidden_widths, output_width)):
+    if len(hidden_scale_exponents) != len(source.layers) - 1:
+        raise ValueError("Expected one scale per hidden layer")
+    for index, layer in enumerate(source.layers):
+        width = layer.units
         accumulator_exponent, accumulator_bits = conservative_accumulator_plan(
             current_scales, current_bounds, numerical
         )
-        is_output = index == len(architecture.hidden_widths)
+        is_output = index == len(hidden_scale_exponents)
         output_scale = None if is_output else hidden_scale_exponents[index]
         layers.append(IntegerAwareDense(
-            width, current_scales, accumulator_exponent, accumulator_bits, output_scale,
+            width, accumulator_exponent, accumulator_bits, output_scale,
             name="output" if is_output else f"hidden_{index}",
         ))
         if not is_output:
@@ -158,10 +140,5 @@ def initialize_qat_model(
         loss = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
         metric = tf.keras.metrics.SparseCategoricalAccuracy(name="accuracy")
     model.compile(optimizer=tf.keras.optimizers.Adam(qat.learning_rate), loss=loss, metrics=[metric])
-    source_layers = dense_layers(source)
-    target_layers = [layer for layer in model.layers if isinstance(layer, IntegerAwareDense)]
-    if len(source_layers) != len(target_layers):
-        raise ValueError("Source and QAT layer counts differ")
-    for source_layer, target_layer in zip(source_layers, target_layers):
-        target_layer.set_weights(source_layer.get_weights())
+    model.set_weights(source.get_weights())
     return model

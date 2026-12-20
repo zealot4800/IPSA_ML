@@ -1,26 +1,14 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Callable, Iterator
 
-from config import Architecture, Training
+import numpy as np
+import tensorflow as tf
 
-
-def require_tensorflow():
-    try:
-        import tensorflow as tf
-    except ModuleNotFoundError as exc:
-        raise ModuleNotFoundError("TensorFlow is required; install SwFramework/requirements.txt") from exc
-    return tf
+from config import FitSettings, Training
 
 
-def output_spec(task_type: str, class_count: int) -> tuple[int, str, str]:
-    if task_type == "binary_classification":
-        return 1, "sigmoid", "binary_crossentropy"
-    if task_type == "multiclass_classification":
-        if class_count < 3:
-            raise ValueError("Multiclass classification requires at least three classes")
-        return class_count, "softmax", "sparse_categorical_crossentropy"
-    raise ValueError(f"Unsupported classification task: {task_type!r}")
+BatchFactory = Callable[[], Iterator[tuple[np.ndarray, np.ndarray]]]
 
 
 def build_mlp(
@@ -28,17 +16,19 @@ def build_mlp(
     task_type: str,
     class_count: int,
     training: Training,
-    architecture: Architecture,
+    hidden_widths: tuple[int, ...],
     learning_rate: float | None = None,
-):
-    tf = require_tensorflow()
+) -> tf.keras.Model:
     tf.keras.utils.set_random_seed(training.random_seed)
-    layers: list[Any] = [tf.keras.layers.Input(shape=(input_dim,), name="features")]
-    for index, width in enumerate(architecture.hidden_widths):
+    layers = [tf.keras.layers.Input(shape=(input_dim,), name="features")]
+    for index, width in enumerate(hidden_widths):
         layers.append(tf.keras.layers.Dense(width, activation=training.activation, name=f"hidden_{index}"))
-        if training.dropout:
-            layers.append(tf.keras.layers.Dropout(training.dropout, name=f"dropout_{index}"))
-    units, activation, loss = output_spec(task_type, class_count)
+    if task_type == "binary_classification":
+        units, activation, loss = 1, "sigmoid", "binary_crossentropy"
+    elif task_type == "multiclass_classification" and class_count >= 3:
+        units, activation, loss = class_count, "softmax", "sparse_categorical_crossentropy"
+    else:
+        raise ValueError(f"Unsupported classification task: {task_type!r} with {class_count} classes")
     layers.append(tf.keras.layers.Dense(units, activation=activation, name="output"))
     model = tf.keras.Sequential(layers, name="mlp")
     model.compile(
@@ -49,5 +39,19 @@ def build_mlp(
     return model
 
 
-def dense_layers(model: Any) -> list[Any]:
-    return [layer for layer in model.layers if len(layer.get_weights()) == 2]
+def fit(model: tf.keras.Model, train_data: tf.data.Dataset, validation_data: tf.data.Dataset,
+        settings: FitSettings, verbosity: int) -> None:
+    stopping = tf.keras.callbacks.EarlyStopping(
+        monitor="val_loss", patience=settings.early_stopping_patience, restore_best_weights=True
+    )
+    model.fit(
+        train_data, validation_data=validation_data, epochs=settings.max_epochs,
+        callbacks=[stopping], verbose=verbosity,
+    )
+
+
+def hidden_activations(model: tf.keras.Model, train_batches: BatchFactory) -> Iterator[list[tf.Tensor]]:
+    """Stream the same hidden layers for pruning statistics and QAT calibration."""
+    observer = tf.keras.Model(model.inputs[0], [layer.output for layer in model.layers[:-1]])
+    for inputs, _ in train_batches():
+        yield tf.nest.flatten(observer(inputs, training=False))

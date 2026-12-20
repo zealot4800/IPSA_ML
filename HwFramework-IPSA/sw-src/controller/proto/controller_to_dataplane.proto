@@ -518,6 +518,12 @@ message NeuronPrimitiveContext {
   bool nearestEvenRounding = 17;
   bool saturatingArithmetic = 18;
   ClassificationFunction classification = 19;
+  uint32 layerInputCount = 20;
+  uint32 inputBegin = 21;
+  uint32 layerOutputCount = 22;
+  uint32 outputBegin = 23;
+  uint32 validInputCount = 24;
+  uint32 validNeuronCount = 25;
 }
 
 message LoadNeuronPrimitiveContextReq {

@@ -10691,6 +10691,12 @@ class NeuronPrimitiveContext final :
     kOutputScaleExponentFieldNumber = 16,
     kSaturatingArithmeticFieldNumber = 18,
     kClassificationFieldNumber = 19,
+    kLayerInputCountFieldNumber = 20,
+    kInputBeginFieldNumber = 21,
+    kLayerOutputCountFieldNumber = 22,
+    kOutputBeginFieldNumber = 23,
+    kValidInputCountFieldNumber = 24,
+    kValidNeuronCountFieldNumber = 25,
   };
   // repeated sint32 weights = 9;
   int weights_size() const;
@@ -10902,6 +10908,60 @@ class NeuronPrimitiveContext final :
   void _internal_set_classification(::rp4::ClassificationFunction value);
   public:
 
+  // uint32 layerInputCount = 20;
+  void clear_layerinputcount();
+  ::PROTOBUF_NAMESPACE_ID::uint32 layerinputcount() const;
+  void set_layerinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_layerinputcount() const;
+  void _internal_set_layerinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // uint32 inputBegin = 21;
+  void clear_inputbegin();
+  ::PROTOBUF_NAMESPACE_ID::uint32 inputbegin() const;
+  void set_inputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_inputbegin() const;
+  void _internal_set_inputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // uint32 layerOutputCount = 22;
+  void clear_layeroutputcount();
+  ::PROTOBUF_NAMESPACE_ID::uint32 layeroutputcount() const;
+  void set_layeroutputcount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_layeroutputcount() const;
+  void _internal_set_layeroutputcount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // uint32 outputBegin = 23;
+  void clear_outputbegin();
+  ::PROTOBUF_NAMESPACE_ID::uint32 outputbegin() const;
+  void set_outputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_outputbegin() const;
+  void _internal_set_outputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // uint32 validInputCount = 24;
+  void clear_validinputcount();
+  ::PROTOBUF_NAMESPACE_ID::uint32 validinputcount() const;
+  void set_validinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_validinputcount() const;
+  void _internal_set_validinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
+  // uint32 validNeuronCount = 25;
+  void clear_validneuroncount();
+  ::PROTOBUF_NAMESPACE_ID::uint32 validneuroncount() const;
+  void set_validneuroncount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::uint32 _internal_validneuroncount() const;
+  void _internal_set_validneuroncount(::PROTOBUF_NAMESPACE_ID::uint32 value);
+  public:
+
   // @@protoc_insertion_point(class_scope:rp4.NeuronPrimitiveContext)
  private:
   class _Internal;
@@ -10931,6 +10991,12 @@ class NeuronPrimitiveContext final :
   ::PROTOBUF_NAMESPACE_ID::int32 outputscaleexponent_;
   bool saturatingarithmetic_;
   int classification_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 layerinputcount_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 inputbegin_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 layeroutputcount_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 outputbegin_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 validinputcount_;
+  ::PROTOBUF_NAMESPACE_ID::uint32 validneuroncount_;
   mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   friend struct ::TableStruct_controller_5fto_5fdataplane_2eproto;
 };
@@ -16755,6 +16821,126 @@ inline void NeuronPrimitiveContext::_internal_set_classification(::rp4::Classifi
 inline void NeuronPrimitiveContext::set_classification(::rp4::ClassificationFunction value) {
   _internal_set_classification(value);
   // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.classification)
+}
+
+// uint32 layerInputCount = 20;
+inline void NeuronPrimitiveContext::clear_layerinputcount() {
+  layerinputcount_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_layerinputcount() const {
+  return layerinputcount_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::layerinputcount() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.layerInputCount)
+  return _internal_layerinputcount();
+}
+inline void NeuronPrimitiveContext::_internal_set_layerinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  layerinputcount_ = value;
+}
+inline void NeuronPrimitiveContext::set_layerinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_layerinputcount(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.layerInputCount)
+}
+
+// uint32 inputBegin = 21;
+inline void NeuronPrimitiveContext::clear_inputbegin() {
+  inputbegin_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_inputbegin() const {
+  return inputbegin_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::inputbegin() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.inputBegin)
+  return _internal_inputbegin();
+}
+inline void NeuronPrimitiveContext::_internal_set_inputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  inputbegin_ = value;
+}
+inline void NeuronPrimitiveContext::set_inputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_inputbegin(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.inputBegin)
+}
+
+// uint32 layerOutputCount = 22;
+inline void NeuronPrimitiveContext::clear_layeroutputcount() {
+  layeroutputcount_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_layeroutputcount() const {
+  return layeroutputcount_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::layeroutputcount() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.layerOutputCount)
+  return _internal_layeroutputcount();
+}
+inline void NeuronPrimitiveContext::_internal_set_layeroutputcount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  layeroutputcount_ = value;
+}
+inline void NeuronPrimitiveContext::set_layeroutputcount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_layeroutputcount(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.layerOutputCount)
+}
+
+// uint32 outputBegin = 23;
+inline void NeuronPrimitiveContext::clear_outputbegin() {
+  outputbegin_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_outputbegin() const {
+  return outputbegin_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::outputbegin() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.outputBegin)
+  return _internal_outputbegin();
+}
+inline void NeuronPrimitiveContext::_internal_set_outputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  outputbegin_ = value;
+}
+inline void NeuronPrimitiveContext::set_outputbegin(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_outputbegin(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.outputBegin)
+}
+
+// uint32 validInputCount = 24;
+inline void NeuronPrimitiveContext::clear_validinputcount() {
+  validinputcount_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_validinputcount() const {
+  return validinputcount_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::validinputcount() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.validInputCount)
+  return _internal_validinputcount();
+}
+inline void NeuronPrimitiveContext::_internal_set_validinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  validinputcount_ = value;
+}
+inline void NeuronPrimitiveContext::set_validinputcount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_validinputcount(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.validInputCount)
+}
+
+// uint32 validNeuronCount = 25;
+inline void NeuronPrimitiveContext::clear_validneuroncount() {
+  validneuroncount_ = 0u;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::_internal_validneuroncount() const {
+  return validneuroncount_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::uint32 NeuronPrimitiveContext::validneuroncount() const {
+  // @@protoc_insertion_point(field_get:rp4.NeuronPrimitiveContext.validNeuronCount)
+  return _internal_validneuroncount();
+}
+inline void NeuronPrimitiveContext::_internal_set_validneuroncount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+
+  validneuroncount_ = value;
+}
+inline void NeuronPrimitiveContext::set_validneuroncount(::PROTOBUF_NAMESPACE_ID::uint32 value) {
+  _internal_set_validneuroncount(value);
+  // @@protoc_insertion_point(field_set:rp4.NeuronPrimitiveContext.validNeuronCount)
 }
 
 // -------------------------------------------------------------------

@@ -155,11 +155,19 @@ struct GateEntry {
     int val;
 };
 
+struct NeuronTileState {
+    static constexpr unsigned max_neurons = 32;
+    int64_t partial[max_neurons]{};
+    int64_t best_logit = 0;
+    uint32_t best_class = 0;
+};
+
 struct PHV {
     uint8_t packet[FRONT_HEADER_LEN + META_LEN]{};
     HeaderInfo* parsed_headers[32]{};
     uint8_t valid_bitmap[32]{0};
     uint32_t bitmap = 0;
+    NeuronTileState neuron_tile;
 
     int cur_state = 0;
     uint16_t cur_offset = 0;

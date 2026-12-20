@@ -43,6 +43,20 @@ struct NeuronPrimitiveContext {
     bool nearest_even_rounding = true;
     bool saturating_arithmetic = true;
     ClassificationFunction classification = ClassificationFunction::NONE;
+    uint32_t layer_inputs = 0;
+    uint32_t input_begin = 0;
+    uint32_t layer_outputs = 0;
+    uint32_t output_begin = 0;
+    uint32_t valid_input_count = 0;
+    uint32_t valid_neuron_count = 0;
+
+    bool tiled() const { return layer_inputs != 0; }
+    bool fixed_block() const { return valid_input_count != 0 || valid_neuron_count != 0; }
+    uint32_t valid_inputs() const { return fixed_block() ? valid_input_count : num_inputs; }
+    uint32_t valid_neurons() const { return fixed_block() ? valid_neuron_count : num_neurons; }
+    bool completes_neurons() const { return !tiled() || input_begin + valid_inputs() == layer_inputs; }
+    bool completes_layer() const { return !tiled() || output_begin + valid_neurons() == layer_outputs; }
+    uint32_t expected_biases() const { return fixed_block() || completes_neurons() ? num_neurons : 0; }
 };
 
 class NeuronPrimitiveManager {
@@ -63,7 +77,8 @@ private:
     std::unordered_map<uint16_t, NeuronPrimitiveContext> contexts_;
 };
 
-Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& features);
+Data execute_neuron_primitive(const NeuronPrimitiveContext& ctx, const Data& features,
+                              NeuronTileState* state = nullptr);
 
 class SigmoidTableManager {
 public:

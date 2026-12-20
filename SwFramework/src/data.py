@@ -6,7 +6,7 @@ from typing import Iterator
 
 import pandas as pd
 
-from config import Dataset, Paths, TaskConfig
+from config import Config, Dataset, Paths
 
 
 def require_pyarrow():
@@ -38,20 +38,17 @@ class DatasetSource:
 
 def open_dataset(paths_config: Paths, dataset: Dataset) -> DatasetSource:
     pa, pq = require_pyarrow()
-    required_splits = ("train", "validation", "test")
-    missing_names = [name for name in required_splits if name not in dataset.files]
-    if missing_names:
-        raise ValueError(f"Dataset configuration is missing partitions: {missing_names}")
     directory = paths_config.dataset_root / dataset.directory
-    paths = {name: directory / dataset.files[name] for name in required_splits}
+    paths = {name: directory / filename for name, filename in dataset.files.items()}
     missing_paths = [str(path) for path in paths.values() if not path.exists()]
     if missing_paths:
         raise FileNotFoundError(f"Dataset partition(s) not found: {missing_paths}")
 
-    schemas = {name: pq.ParquetFile(path).schema_arrow for name, path in paths.items()}
-    columns = tuple(field.name for field in schemas["train"])
-    for split, schema in schemas.items():
-        if not schema.equals(schemas["train"], check_metadata=False):
+    files = {name: pq.ParquetFile(path) for name, path in paths.items()}
+    schema = files["train"].schema_arrow
+    columns = tuple(schema.names)
+    for split, parquet in files.items():
+        if not parquet.schema_arrow.equals(schema, check_metadata=False):
             raise ValueError(f"{split} schema does not match the training partition")
     target = dataset.target_column
     if target not in columns:
@@ -62,34 +59,38 @@ def open_dataset(paths_config: Paths, dataset: Dataset) -> DatasetSource:
     else:
         excluded = set(dataset.excluded_columns) | {target}
         features = tuple(
-            field.name for field in schemas["train"]
-            if field.name not in excluded and (pa.types.is_integer(field.type) or pa.types.is_floating(field.type) or pa.types.is_boolean(field.type))
+            field.name for field in schema
+            if field.name not in excluded and (
+                pa.types.is_integer(field.type) or pa.types.is_floating(field.type) or pa.types.is_boolean(field.type)
+            )
         )
     missing_features = [name for name in features if name not in columns]
     if missing_features:
         raise KeyError(f"Configured feature columns are missing: {missing_features}")
-    overlap = (set(features) & set(dataset.excluded_columns)) | ({target} & set(features))
-    if overlap:
-        raise ValueError(f"Target/excluded columns cannot be model inputs: {sorted(overlap)}")
-    bad_categorical = set(dataset.categorical_columns).difference(features)
-    if bad_categorical:
-        raise ValueError(f"categorical_columns must also be feature columns: {sorted(bad_categorical)}")
     if not features:
         raise ValueError("No model input features were selected")
-    row_counts = {name: pq.ParquetFile(path).metadata.num_rows for name, path in paths.items()}
+    row_counts = {name: parquet.metadata.num_rows for name, parquet in files.items()}
     return DatasetSource(dataset, paths, columns, tuple(features), row_counts)
 
 
-def describe_datasets(tasks: tuple[TaskConfig, ...]) -> list[dict[str, object]]:
+def inspect_available_datasets(config: Config) -> None:
     _, pq = require_pyarrow()
-    result = []
-    for task in tasks:
+    for task in config.tasks:
         dataset = task.dataset
         directory = task.paths.dataset_root / dataset.directory
-        files = dataset.files
         partitions = {}
-        for split, filename in files.items():
-            path = directory / str(filename)
+        for split, filename in dataset.files.items():
+            path = directory / filename
             partitions[split] = pq.ParquetFile(path).metadata.num_rows if path.exists() else None
-        result.append({"name": dataset.name, "task": dataset.task, "partitions": partitions})
-    return result
+        print(f"{dataset.name}: task={dataset.task}, rows={partitions}")
+
+
+def inspect_dataset(config: Config) -> None:
+    for task in config.tasks:
+        source = open_dataset(task.paths, task.dataset)
+        print(f"dataset: {source.dataset.name}")
+        print(f"task: {source.dataset.task} ({source.dataset.task_type})")
+        print(f"target: {source.dataset.target_column}")
+        print(f"partitions: {source.row_counts}")
+        print(f"source columns ({len(source.columns)}): {list(source.columns)}")
+        print(f"configured features ({len(source.feature_columns)}): {list(source.feature_columns)}")

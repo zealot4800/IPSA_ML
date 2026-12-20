@@ -105,6 +105,18 @@ void extract_neuron_primitives(json j, api::CfgClient & cfg) {
             ctx.output_scale_exponent = ctx_json.at("output_scale_exponent").get<int32_t>();
             ctx.nearest_even_rounding = ctx_json.at("rounding").get<std::string>() == "nearest_even";
             ctx.saturating_arithmetic = ctx_json.at("overflow").get<std::string>() == "saturate";
+            if (ctx_json.contains("layer_input_count")) {
+                ctx.layer_inputs = ctx_json.at("layer_input_count").get<uint32_t>();
+                ctx.input_begin = ctx_json.at("input_begin").get<uint32_t>();
+                ctx.layer_outputs = ctx_json.at("layer_output_neurons").get<uint32_t>();
+                ctx.output_begin = ctx_json.at("output_begin").get<uint32_t>();
+            }
+        }
+        if (ctx_json.contains("valid_input_count") || ctx_json.contains("valid_neuron_count")) {
+            ctx.valid_input_count = ctx_json.at("valid_input_count").get<uint32_t>();
+            ctx.valid_neuron_count = ctx_json.at("valid_neuron_count").get<uint32_t>();
+            if (ctx.valid_input_count == 0 || ctx.valid_neuron_count == 0)
+                throw std::runtime_error("fixed NPB must have valid feature and neuron lanes");
         }
         const std::string classification = ctx_json.value("classification", std::string("none"));
         if (classification == "binary_threshold") {
@@ -152,9 +164,10 @@ void extract_neuron_primitives(json j, api::CfgClient & cfg) {
                        << " actual " << ctx.weights.size();
             throw std::runtime_error("neuron primitive weight count mismatch");
         }
-        if (ctx.biases.size() != ctx.num_neurons) {
+        const size_t expected_biases = ctx.expected_biases();
+        if (ctx.biases.size() != expected_biases) {
             LOG(ERROR) << "neuron primitive context " << ctx.context_id
-                       << " bias count mismatch. expected " << ctx.num_neurons
+                       << " bias count mismatch. expected " << expected_biases
                        << " actual " << ctx.biases.size();
             throw std::runtime_error("neuron primitive bias count mismatch");
         }

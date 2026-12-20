@@ -24,19 +24,11 @@ def encode_power2_weights(weights: np.ndarray, numerical: Numerical) -> np.ndarr
     return codes
 
 
-def decode_power2_weights(codes: np.ndarray) -> np.ndarray:
-    encoded = np.asarray(codes)
-    if encoded.dtype != np.uint8:
+def validate_weight_codes(codes: np.ndarray) -> None:
+    if codes.dtype != np.uint8:
         raise ValueError("Power-of-two weights must use one-byte unsigned codes")
-    if np.any(encoded > 22):
-        invalid = int(encoded[encoded > 22][0])
-        raise ValueError(f"Invalid one-byte power-of-two weight code: {invalid}")
-    result = np.zeros(encoded.shape, dtype=np.float32)
-    positive = (encoded >= 1) & (encoded <= 11)
-    negative = (encoded >= 12) & (encoded <= 22)
-    result[positive] = np.power(2.0, encoded[positive].astype(np.int16) - 9)
-    result[negative] = -np.power(2.0, encoded[negative].astype(np.int16) - 20)
-    return result
+    if np.any(codes > 22):
+        raise ValueError(f"Invalid one-byte power-of-two weight code: {int(codes[codes > 22][0])}")
 
 
 def quantize_to_integer(values: np.ndarray, scale_exponents: np.ndarray, bits: int) -> np.ndarray:
@@ -80,21 +72,17 @@ def execute_integer_layers(inputs: np.ndarray, layers: list[dict[str, Any]], inp
     scale_exponents = np.asarray(input_scale_exponents, dtype=np.int64)
     integers = quantize_to_integer(inputs, scale_exponents, 16)
     output_exponent = 0
-    for layer_index, layer in enumerate(layers):
-        codes = np.asarray(layer["weight_codes"], dtype=np.uint8)
-        if np.any(codes > 22):
-            raise ValueError(f"Invalid weight code in layer {layer_index}")
+    for layer in layers:
+        codes = layer["weight_codes"]
+        validate_weight_codes(codes)
         signs, weight_exponents = _weight_components(codes)
         accumulator_exponent = int(layer["accumulator_scale_exponent"])
-        accumulator = np.zeros((integers.shape[0], codes.shape[1]), dtype=np.int64)
-        for input_index in range(codes.shape[0]):
-            shift = scale_exponents[input_index] + weight_exponents[input_index] - accumulator_exponent
-            if np.any(shift < 0):
-                raise ValueError("Integer products are not aligned to a common accumulator scale")
-            factors = signs[input_index] * np.left_shift(np.ones(codes.shape[1], dtype=np.int64), shift)
-            accumulator += integers[:, input_index, None] * factors[None, :]
-        # Tile partial sums are reduced before this single bias addition.
-        accumulator += np.asarray(layer["bias_integers"], dtype=np.int64)
+        shifts = scale_exponents[:, None] + weight_exponents - accumulator_exponent
+        if np.any(shifts < 0):
+            raise ValueError("Integer products are not aligned to a common accumulator scale")
+        # Align each signed weight to the common scale and add the bias once per output.
+        factors = np.left_shift(signs, shifts)
+        accumulator = integers @ factors + np.asarray(layer["bias_integers"], dtype=np.int64)
         accumulator = _saturate(accumulator, int(layer["accumulator_bits"]))
         output_exponent = accumulator_exponent
         if layer["activation"] == "relu":
@@ -118,7 +106,7 @@ def finalize_numerical_layers(
     current_scales = tuple(input_scale_exponents)
     current_bounds = tuple(input_integer_bounds)
     finalized = []
-    for index, raw in enumerate(raw_layers):
+    for raw in raw_layers:
         codes = encode_power2_weights(raw["weights"], numerical)
         signs, exponents = _weight_components(codes)
         accumulator_exponent = min(current_scales) + numerical.weight_min_exponent
